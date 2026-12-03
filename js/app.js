@@ -436,8 +436,8 @@ function interpretar(txt) {
   let mh = t.match(/\b(?:[àa]s?|ao|para as|pras)?\s*meio[- ]dia( e meia)?\b/);
   if (mh) { r.hora = mh[1] ? '12:30' : '12:00'; tira(mh[0]); }
   else {
-    mh = t.match(/\b(?:[àa]s?|para as|pras|por volta das)\s+(\d{1,2}|uma|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)(?:\s*(?:h|:|horas?)\s*(\d{1,2})?)?(\s*e\s*(meia|\d{1,2}))?(\s*(da|de) (manh[aã]|tarde|noite))?/)
-      || t.match(/\b(\d{1,2})(?:\s*(?:h|:)\s*(\d{2})?)(\s*e\s*(meia|\d{1,2}))?(\s*(da|de) (manh[aã]|tarde|noite))?/);
+    mh = t.match(/\b(?:[àa]s?|para as|pras|por volta das)\s+(\d{1,2}|uma|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)(?:\s*(?:horas?|h|:)\s*(\d{1,2})?)?(\s*e\s*(meia|\d{1,2}))?(\s*(da|de) (manh[aã]|tarde|noite))?/)
+      || t.match(/\b(\d{1,2})(?:\s*(?:horas?|h|:)\s*(\d{2})?)(\s*e\s*(meia|\d{1,2}))?(\s*(da|de) (manh[aã]|tarde|noite))?/);
     if (mh) {
       let h = isNaN(+mh[1]) ? NUM[mh[1].replace('ê', 'ê')] || NUM[mh[1]] : +mh[1];
       let m = mh[2] ? +mh[2] : mh[4] ? (mh[4] === 'meia' ? 30 : +mh[4]) : 0;
@@ -446,11 +446,20 @@ function interpretar(txt) {
       if (h <= 23 && m <= 59) { r.hora = `${pad(h)}:${pad(m)}`; tira(mh[0]); }
     }
   }
-  // com quem: o que sobrou
-  let q = t.replace(/\b(marcar|marca|agendar|agenda|anotar|anota|coloca|colocar|bota|botar|um compromisso|compromisso|uma|um)\b/g, ' ').replace(/\s+/g, ' ').trim();
-  q = q.replace(/^(com|com o|com a|do|da|de|no|na|para|pro|pra)\s+/, '').replace(/\s+(com|no|na|para|de|da|do|e)$/, '').trim();
+  // alarme
+  if (/\bsem (o )?alarme\b|\bnao (precisa|quero|coloca|coloque|bota)( de)?( o)? alarme\b/.test(t)) { r.alarme = false; tira(/\bsem (o )?alarme\b|\bnao (precisa|quero|coloca|coloque|bota)( de)?( o)? alarme\b/); }
+  else if (/\balarme\b/.test(t)) { r.alarme = true; }
+  // com quem: o que sobrou, sem palavras de comando
+  const FILL = /\b(claude|eu|quero|queria|gostaria|que|voce|vc|me|mim|pra mim|por favor|favor|marque|marca|marcar|agende|agendar|agenda|anote|anota|anotar|coloque|coloca|colocar|bota|botar|ponha|poe|cria|criar|crie|alarme|lembrete|compromisso|horas?|e|o|a|os|as|um|uma|pro|pra|para|no|na|nos|nas|de|do|da|dia|em)\b/g;
+  const limpa = x => x.replace(FILL, ' ').replace(/\s+/g, ' ').trim();
+  let q, pos = t.search(/\bcom\b/);
+  if (pos >= 0) {
+    const antes = limpa(t.slice(0, pos)), depois = t.slice(pos + 4).replace(/\b(e )?(coloque|coloca|bota|com) (o )?alarme\b/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s+(e|no|na|de|da|do)$/, '').replace(/^(o|a|os|as)\s+/, '');
+    q = antes ? `${antes} com ${depois}` : depois;
+  } else q = limpa(t);
+  q = q.replace(/\s+/g, ' ').trim();
   if (q) { let i = 0; q = q.split(' ').map(w => { while (i < orig.length && sem(orig[i]) !== w) i++; return i < orig.length ? orig[i++] : w; }).join(' '); }
-  if (q) r.com_quem = q.replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toUpperCase()).replace(/ (Da|De|Do|Das|Dos|E|Com|O|A|Na|No|Em)(?= )/g, w => w.toLowerCase());
+  if (q) r.com_quem = q.replace(/\b(dr|dra|sr|sra)\b\.?/gi, m => m.replace('.', '') + '.').replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toUpperCase()).replace(/ (Da|De|Do|Das|Dos|E|Com|O|A|Na|No|Em)(?= )/g, w => w.toLowerCase());
   return r;
 }
 function vDitar() {
@@ -475,6 +484,7 @@ function aplicarVoz(txt) {
   const r = interpretar(txt);
   if (r.tipo && george()) F.tipo = r.tipo;
   ['com_quem', 'data', 'hora', 'onde', 'repetir'].forEach(k => { if (r[k]) F[k] = r[k]; });
+  if (r.alarme !== undefined) F.alarme = r.alarme;
   if (r.dias) F.dias = r.dias; else if (F.repetir === 'semana' && !F.dias.length) F.dias = [pd(F.data).getDay()];
   F.qual = F.data === hoje() ? 'hoje' : F.data === add(hoje(), 1) ? 'amanha' : 'outro';
   vForm(); toast('Confira e toque em Salvar');
