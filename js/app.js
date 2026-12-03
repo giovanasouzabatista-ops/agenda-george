@@ -27,6 +27,8 @@ const fimH = (t, dur) => { const x = min(t) + (dur || 60); return `${pad(Math.fl
 const longo = s => { const d = pd(s); return `${SEM[d.getDay()]}, ${d.getDate()} de ${MES[d.getMonth()]}`; };
 const rel = s => s === hoje() ? 'Hoje' : s === add(hoje(), 1) ? 'Amanhã' : s === add(hoje(), -1) ? 'Ontem' : null;
 const diaTxt = s => { const r = rel(s); const d = pd(s); return r ? `${r}, ${d.getDate()} de ${MESC[d.getMonth()]}` : `${SEMC[d.getDay()]}, ${d.getDate()} de ${MESC[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ' de ' + d.getFullYear() : ''}`; };
+const hojeExt = () => { const d = new Date(); const t = `${SEM[d.getDay()]}${d.getDay() % 6 ? '-feira' : ''}, ${d.getDate()} de ${MES[d.getMonth()]} de ${d.getFullYear()}`; return t[0].toUpperCase() + t.slice(1); };
+const semIni = () => { const a = pd(S.anc), x = new Date(a); x.setDate(a.getDate() - ((a.getDay() + 6) % 7)); return x; };
 const saud = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 const isDesk = () => window.innerWidth >= 900;
 const waLink = n => { let d = String(n).replace(/\D/g, ''); if (d.length <= 11) d = '55' + d; return `https://wa.me/${d}`; };
@@ -298,7 +300,7 @@ function vDesk() {
       <button class="pill" data-a="dhoje">Hoje</button>
       <button class="ic" data-a="dnav" data-n="-1" aria-label="Anterior">${ic('left')}</button>
       <button class="ic" data-a="dnav" data-n="1" aria-label="Próximo">${ic('chev')}</button>
-      <h2 class="tt">${ic('cal')}<span>${tit}</span></h2>
+      <h2 class="tt">${ic('cal')}<span>${hojeExt()}</span>${(S.dview === 'semana' ? !(hoje() >= ds(semIni()) && hoje() <= add(ds(semIni()), 6)) : S.anc.slice(0, 7) !== hoje().slice(0, 7)) ? `<small>· vendo ${tit}</small>` : ''}</h2>
       <label class="pill dsrch">${ic('srch')}<input id="q" placeholder="Buscar" value="${esc(S.q)}" autocomplete="off"></label>
       <div class="seg"><button class="${S.dview === 'semana' ? 'on' : ''}" data-a="dview" data-v="semana">Semana</button><button class="${S.dview === 'mes' ? 'on' : ''}" data-a="dview" data-v="mes">Mês</button></div>
     </div>
@@ -614,11 +616,12 @@ setInterval(async () => { if (S.papel && !document.hidden && !$layer.innerHTML &
 /* ---------------- início ---------------- */
 sb.auth.onAuthStateChange((ev, sess) => {
   if (ev === 'PASSWORD_RECOVERY') { S.recup = true; S.login = { modo: 'nova', msg: '' }; setTimeout(vLogin); return; }
-  if (ev === 'SIGNED_IN' && sess && !S.papel && !S.recup) setTimeout(() => aposLogin(sess.user));
+  if (ev === 'SIGNED_IN' && S.pronto && sess && !S.papel && !S.recup) setTimeout(() => aposLogin(sess.user));
   if (ev === 'SIGNED_OUT') { S.papel = null; }
 });
 (async () => {
-  const [{ data }] = await Promise.all([sb.auth.getSession(), new Promise(r => setTimeout(r, 1800))]);
+  const [{ data }] = await Promise.all([sb.auth.getSession(), new Promise(r => setTimeout(r, 3000))]);
+  S.pronto = true;
   if (data.session && (RECUP || S.recup)) { S.recup = true; S.login = { modo: 'nova', msg: '' }; vLogin(); } else if (data.session) await aposLogin(data.session.user); else vLogin();
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
