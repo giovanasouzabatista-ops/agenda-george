@@ -1,6 +1,7 @@
 const { createClient } = window.supabase;
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
+const RECUP = /type=recovery/.test(location.hash);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 const $app = document.getElementById('app');
 const $layer = document.getElementById('layer');
@@ -86,32 +87,52 @@ function proximo() {
 }
 
 /* ---------------- login ---------------- */
+function campoSenha(nome, auto) {
+  return `<label class="stack pw"><span>Senha</span><input name="${nome}" type="password" minlength="6" autocomplete="${auto}" required>
+    <button type="button" class="eye" data-a="olho" aria-label="Mostrar senha">${ic('eye')}</button></label>`;
+}
 function vLogin() {
-  const L = S.login, novo = L.modo === 'novo';
+  const L = S.login, m = L.modo;
+  const T = {
+    entrar: ['Agenda George Marcelo', 'Entre com seu e-mail e senha.', 'Entrar'],
+    novo: ['Primeiro acesso', 'Crie sua senha. Depois confirme no seu e-mail.', 'Criar acesso'],
+    esqueci: ['Esqueci a senha', 'Digite seu e-mail. Vamos mandar um link para criar uma senha nova.', 'Enviar link'],
+    nova: ['Nova senha', 'Crie sua senha nova.', 'Salvar senha'],
+  }[m];
   $app.innerHTML = `<form class="login" id="flogin">
     <img class="logo" src="logo.png" alt="George Contabilidade">
-    <h1>${novo ? 'Primeiro acesso' : 'Agenda George Marcelo'}</h1>
-    <p>${novo ? 'Crie sua senha. Depois confirme no seu e-mail.' : 'Entre com seu e-mail e senha.'}</p>
+    <h1>${T[0]}</h1><p>${T[1]}</p>
     ${L.msg ? `<div class="msg ${L.err ? 'e' : ''}">${esc(L.msg)}</div>` : ''}
     <div class="grp">
-      <label class="stack"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
-      <label class="stack"><span>Senha</span><input name="senha" type="password" minlength="6" autocomplete="${novo ? 'new-password' : 'current-password'}" required></label>
+      ${m !== 'nova' ? `<label class="stack"><span>E-mail</span><input name="email" type="email" autocomplete="username" value="${esc(L.email || '')}" required></label>` : ''}
+      ${m !== 'esqueci' ? campoSenha('senha', m === 'entrar' ? 'current-password' : 'new-password') : ''}
     </div>
-    <button class="cta w" style="margin-top:12px">${novo ? 'Criar acesso' : 'Entrar'}</button>
-    <button type="button" class="link" data-a="lmodo">${novo ? 'Já tenho acesso' : 'Primeiro acesso'}</button>
+    <button class="cta w" style="margin-top:12px">${T[2]}</button>
+    ${m === 'entrar' ? `<button type="button" class="link" data-a="lmodo" data-v="esqueci">Esqueci a senha</button>
+      <button type="button" class="link" data-a="lmodo" data-v="novo" style="margin-top:8px">Primeiro acesso</button>`
+      : m !== 'nova' ? `<button type="button" class="link" data-a="lmodo" data-v="entrar">Voltar para entrar</button>` : ''}
   </form>`;
   document.getElementById('flogin').onsubmit = async e => {
     e.preventDefault();
-    const f = new FormData(e.target), email = f.get('email').trim().toLowerCase(), senha = f.get('senha');
+    const f = new FormData(e.target), email = (f.get('email') || '').trim().toLowerCase(), senha = f.get('senha');
     const btn = e.target.querySelector('.cta'); btn.disabled = true;
-    if (novo) {
-      const { error } = await sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: location.origin + location.pathname } });
-      S.login = error ? { modo: 'novo', msg: traduz(error.message), err: true } : { modo: 'entrar', msg: 'Pronto! Abra seu e-mail e toque no link de confirmação. Depois entre aqui.', err: false };
-      vLogin();
+    const volta = location.origin + location.pathname;
+    if (m === 'novo') {
+      const { error } = await sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: volta } });
+      S.login = error ? { modo: 'novo', email, msg: traduz(error.message), err: true } : { modo: 'entrar', email, msg: 'Pronto! Abra seu e-mail e toque no link de confirmação. Depois entre aqui.' };
+    } else if (m === 'esqueci') {
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: volta });
+      S.login = error ? { modo: 'esqueci', email, msg: traduz(error.message), err: true } : { modo: 'entrar', email, msg: 'Enviamos um link para o seu e-mail. Abra e toque nele para criar a senha nova.' };
+    } else if (m === 'nova') {
+      const { data, error } = await sb.auth.updateUser({ password: senha });
+      if (error) S.login = { modo: 'nova', msg: traduz(error.message), err: true };
+      else { S.recup = false; toast('Senha alterada ✓'); return aposLogin(data.user); }
     } else {
       const { error } = await sb.auth.signInWithPassword({ email, password: senha });
-      if (error) { S.login = { modo: 'entrar', msg: traduz(error.message), err: true }; vLogin(); }
+      if (!error) return;
+      S.login = { modo: 'entrar', email, msg: traduz(error.message), err: true };
     }
+    vLogin();
   };
 }
 function traduz(m) {
@@ -513,7 +534,8 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a, d = el.dataset;
   switch (a) {
-    case 'lmodo': S.login = { modo: S.login.modo === 'novo' ? 'entrar' : 'novo', msg: '' }; vLogin(); break;
+    case 'lmodo': { const em = document.querySelector('#flogin [name=email]')?.value; S.login = { modo: d.v, msg: '', email: em }; vLogin(); break; }
+    case 'olho': { const i = el.parentElement.querySelector('input'); const v = i.type === 'password'; i.type = v ? 'text' : 'password'; el.innerHTML = ic(v ? 'eyeoff' : 'eye'); el.setAttribute('aria-label', v ? 'Esconder senha' : 'Mostrar senha'); break; }
     case 'sair': fechar(); await sb.auth.signOut(); S.papel = null; S.login = { modo: 'entrar', msg: '' }; vLogin(); break;
     case 'tab': S.tab = d.t; if (d.t === 'hoje') S.dia = hoje(); render(); break;
     case 'dia': S.dia = d.d; render(); break;
@@ -578,11 +600,12 @@ setInterval(async () => { if (S.papel && !document.hidden && !$layer.innerHTML &
 
 /* ---------------- início ---------------- */
 sb.auth.onAuthStateChange((ev, sess) => {
-  if (ev === 'SIGNED_IN' && sess && !S.papel) setTimeout(() => aposLogin(sess.user));
+  if (ev === 'PASSWORD_RECOVERY') { S.recup = true; S.login = { modo: 'nova', msg: '' }; setTimeout(vLogin); return; }
+  if (ev === 'SIGNED_IN' && sess && !S.papel && !S.recup) setTimeout(() => aposLogin(sess.user));
   if (ev === 'SIGNED_OUT') { S.papel = null; }
 });
 (async () => {
   const { data } = await sb.auth.getSession();
-  if (data.session) await aposLogin(data.session.user); else vLogin();
+  if (data.session && (RECUP || S.recup)) { S.recup = true; S.login = { modo: 'nova', msg: '' }; vLogin(); } else if (data.session) await aposLogin(data.session.user); else vLogin();
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
