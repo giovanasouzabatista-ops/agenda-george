@@ -6,7 +6,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 input,textarea{font:inherit;color:var(--ink);background:transparent;border:0;outline:0;width:100%;font-size:16px}
 input::placeholder,textarea::placeholder{color:var(--mut2)}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.boot{height:100vh;display:grid;place-items:center}.boot img{width:120px;mix-blend-mode:lighten;opacity:.8}
+.boot{height:100vh;display:grid;place-items:center}.boot img{width:240px;max-width:60vw;opacity:.95;animation:fi .6s}
 .logo{mix-blend-mode:lighten}
 :focus-visible{outline:2px solid var(--wine2);outline-offset:2px;border-radius:8px}
 
