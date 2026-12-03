@@ -191,6 +191,7 @@ function vMob() {
 
 function topo() {
   return `<div class="top"><img class="logo" src="logo.png" alt="George Contabilidade">
+    ${george() ? `<button class="rb" data-a="alarme" aria-label="Configurar alarme">${ic('bell')}</button>` : ''}
     <button class="rb" data-a="busca" aria-label="Buscar">${ic('srch')}</button>
     <button class="rb" data-a="sair" aria-label="Sair">${ic('out')}</button></div>`;
 }
@@ -367,6 +368,16 @@ function vDet(id, dia) {
     <div class="grp act"><button class="del" data-a="apagar" data-id="${id}" data-d="${dia}">Apagar compromisso</button></div>`);
 }
 
+/* configurar alarme no iPhone */
+async function vAlarme() {
+  const { data: chave } = await sb.rpc('chave_alarme');
+  vAlarme.v = { url: SUPABASE_URL + '/rest/v1/rpc/alarmes_de_hoje', api: SUPABASE_KEY, chave: chave || '' };
+  const row = (k, t) => `<button data-a="copiar" data-k="${k}"><span>${t}</span><b>Copiar${ic('check')}</b></button>`;
+  abrir(`<h3>Configurar alarme</h3><p>Copie cada item quando o passo a passo pedir.</p>
+    <div class="grp act">${row('url', '1. Endereço')}${row('api', '2. apikey')}${row('chave', '3. Chave')}</div>
+    <div class="bt1"><button class="ghost" data-a="fechar">Fechar</button></div>`);
+}
+
 /* formulário */
 let F = null;
 function novo(pre = {}) {
@@ -512,6 +523,8 @@ document.addEventListener('click', async e => {
     case 'fbusca': S.busca = false; S.q = ''; render(); break;
     case 'det': e.stopPropagation(); vDet(d.id, d.d); break;
     case 'fechar': fechar(); break;
+    case 'alarme': vAlarme(); break;
+    case 'copiar': try { await navigator.clipboard.writeText(vAlarme.v[d.k]); toast('Copiado ✓'); } catch { toast('Toque e segure para copiar'); } break;
     case 'novo': novo(isDesk() ? { data: S.anc } : { data: S.dia }); break;
     case 'slot': if (e.target.closest('[data-a="det"]')) return; novo({ data: d.d, hora: d.h }); break;
     case 'editar': editar(d.id); break;
