@@ -313,3 +313,22 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .cb{position:absolute;right:14px;bottom:14px;margin:0;z-index:1}
 .card:has(.cb) h3,.card:has(.cb) .mm{padding-right:86px}
 .card.wine .mm{font-weight:400}
+/* v5: detalhes discretos em cinza; vermelho só no destaque e no + */
+:root{--wine2:#c9cbd0;--wineT:rgba(255,255,255,.07)}
+.tg{color:var(--ink2)}
+.node i{border-color:#5f6267}.node i.p{border-color:#8a8d93}
+.tli.hi .node i{background:var(--ink);border-color:var(--ink);box-shadow:0 0 0 4px rgba(255,255,255,.08)}
+.week .td b{color:var(--ink);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1.5px}
+.week .on b{text-decoration:none}
+.cal .d.t b{color:var(--ink);font-weight:700}
+.dots i{background:#9a9da3}.dots i.p{background:#5f6267}
+.week .on,.cal .d.sel{background:var(--ink)!important;color:rgba(15,15,17,.6);box-shadow:none}
+.week .on b,.cal .d.sel b{color:var(--bg)}.week .on s,.cal .d.sel .dots i{background:var(--bg)}
+.mini .g .td,.wkv .hd.td b,.mg .dd.t>span{background:var(--ink);color:var(--bg)}
+.nowl,.nowl::before{background:#e3302b}
+.evt,.mg em{background:rgba(255,255,255,.06);box-shadow:inset 2px 0 0 #e3302b}
+.evt.p,.mg em.p{box-shadow:inset 2px 0 0 var(--sil)}
+.legend i{background:#e3302b}
+.tl b::before{background:#e3302b}
+.nb .ok{color:var(--ink)}
+.nb .ok{width:auto;height:auto;background:none;border-radius:0;display:block}
