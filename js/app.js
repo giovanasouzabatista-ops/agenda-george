@@ -646,10 +646,10 @@ async function salvar(forcar = false) {
     if (cf.length) {
       const x = cf[0];
       const n = cf.length;
-      const nome = x.oc ? 'um compromisso do George' : `<b>${esc(x.c.com_quem)}</b>`;
+      const quando = `${diaTxt(F.data)}, das ${hm(x.c.hora)} às ${fimH(x.c.hora, x.c.duracao_min)}`;
       abrir(`<div class="avi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4z" fill="none" stroke="#f2b631" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.2" stroke="#f2b631" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.9" r="1" fill="#f2b631"/></svg></div>
         <h3>Horário ocupado</h3>
-        <p>${diaTxt(F.data)}, das ${hm(x.c.hora)} às ${fimH(x.c.hora, x.c.duracao_min)}, já tem ${nome}${cf.length > 1 ? ` e mais ${cf.length - 1}` : ''}.</p>
+        <p>${george() ? `Você já tem um compromisso marcado:<br><b>${esc(x.c.com_quem)}</b> · ${quando}` : `Já tem um compromisso marcado nessa data:<br>${quando}`}${cf.length > 1 ? ` (e mais ${cf.length - 1})` : ''}.</p>
         <button class="sec" data-a="vform">Escolher outro horário</button>
         <button class="lnk" data-a="forcar">Marcar mesmo assim</button>`, 'alerta');
       return;
