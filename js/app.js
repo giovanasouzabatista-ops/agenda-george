@@ -164,7 +164,7 @@ function linha(x, dia, destaque) {
   const c = x.c, n = new Date(), nm = n.getHours() * 60 + n.getMinutes();
   const agora = dia === hoje() && !x.feito && nm >= min(c.hora) && nm < min(c.hora) + (c.duracao_min || 60);
   const p = c.tipo === 'pessoal';
-  const tag = x.oc ? 'Ocupado' : agora ? 'Agora' : p ? 'Pessoal' : 'Reunião';
+  const tag = x.oc ? 'Ocupado' : agora ? 'Agora' : p ? 'Pessoal' : 'Trabalho';
   const meta = x.oc ? '' : [
     c.onde ? esc(ONDE[c.onde]) : '',
     c.repetir && c.repetir !== 'nao' ? repTxt(c) : '',
@@ -320,7 +320,7 @@ function vSide() {
     <button class="cta" data-a="novo">${ic('plus')}Novo compromisso</button>
     <div class="mini"><div class="h">${MES[m][0].toUpperCase() + MES[m].slice(1)} ${y}<div><button class="ic" data-a="dmes" data-n="-1">${ic('left')}</button><button class="ic" data-a="dmes" data-n="1">${ic('chev')}</button></div></div><div class="g">${g}</div></div>
     <div><div class="k" style="color:var(--mut);margin-bottom:6px">Hoje</div><div class="tl">${l.length ? l.map(x => `<div class="${x.oc ? 'o' : x.c.tipo === 'pessoal' ? 'p' : ''}"><span>${hm(x.c.hora)}</span><b>${x.oc ? 'Ocupado' : esc(x.c.com_quem)}</b></div>`).join('') : '<div><span></span><b style="color:var(--mut)">Sem compromissos</b></div>'}</div></div>
-    <div class="legend"><span><i></i>Reunião</span>${george() ? '<span><i class="s"></i>Pessoal</span>' : '<span><i class="o"></i>Ocupado (pessoal do George)</span>'}</div>
+    <div class="legend"><span><i></i>Trabalho</span>${george() ? '<span><i class="s"></i>Pessoal</span>' : '<span><i class="o"></i>Ocupado (pessoal do George)</span>'}</div>
     <button class="out" data-a="sair">${ic('out')}Sair</button></aside>`;
 }
 
@@ -374,7 +374,7 @@ function vDet(id, dia) {
   const c = S.itens.find(x => x.id === id); if (!c) return;
   const feito = !!S.occ.get(id + '|' + dia)?.feito, p = c.tipo === 'pessoal';
   abrir(`<div class="dh"><span class="pillt">${hm(c.hora)} – ${fimH(c.hora, c.duracao_min)}</span><h2>${esc(c.com_quem)}</h2>
-    <div class="w">${p ? 'Pessoal' : 'Reunião'} · ${diaTxt(dia)}</div>
+    <div class="w">${p ? 'Pessoal' : 'Trabalho'} · ${diaTxt(dia)}</div>
     ${c.criado_por === 'recepcao' ? `<div class="by"><i></i>Marcado pela recepção</div>` : ''}</div>
     <div class="grp">
       ${c.onde ? `<div><span>Onde</span><b>${ONDE[c.onde]}</b></div>` : ''}
@@ -418,7 +418,7 @@ function editar(id) {
 function vForm() {
   const f = F, p = f.tipo === 'pessoal';
   abrir(`<div class="nb"><button class="x" data-a="fechar">Cancelar</button><b>${f.id ? 'Editar' : 'Novo compromisso'}</b><button class="ok" data-a="salvar">Salvar</button></div>
-    ${george() ? `<div class="seg"><button class="${!p ? 'on' : ''}" data-a="ftipo" data-v="reuniao"><i></i>Reunião</button><button class="${p ? 'on' : ''}" data-a="ftipo" data-v="pessoal"><i class="s"></i>Pessoal</button></div>` : ''}
+    ${george() ? `<div class="seg"><button class="${!p ? 'on' : ''}" data-a="ftipo" data-v="reuniao"><i></i>Trabalho</button><button class="${p ? 'on' : ''}" data-a="ftipo" data-v="pessoal"><i class="s"></i>Pessoal</button></div>` : ''}
     <div class="grp"><label class="stack ${f.erro ? 'err' : ''}"><span>${p ? 'O quê / com quem' : 'Com quem'} *</span><input id="fq" value="${esc(f.com_quem)}" placeholder="${p ? 'Ex.: Terapia da Ana' : 'Ex.: Padaria Pão Nosso'}" autocomplete="off"></label></div>
     <div class="seg s3">${[['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['outro', 'Outro dia']].map(([k, t]) => `<button class="${f.qual === k ? 'on' : ''}" data-a="fqual" data-v="${k}">${t}</button>`).join('')}</div>
     <div class="grp">
