@@ -12,7 +12,7 @@ const MESC = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov',
 const SEM = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 const SEMC = ['dom','seg','ter','qua','qui','sex','sáb'];
 const REP = { nao: 'Não repete', dia: 'Todo dia', semana: 'Toda semana', mes: 'Todo mês' };
-const ONDE = { escritorio: 'No escritório', fora: 'Fora', online: 'Online' };
+const ONDE = { escritorio: 'No escritório', fora: 'Outro local', online: 'Online' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ic = (id, cls = '') => `<svg class="i ${cls}"><use href="#${id}"/></svg>`;
 const pad = n => String(n).padStart(2, '0');
@@ -393,7 +393,7 @@ function vForm() {
       <button data-a="frep"><span>Repetir</span><b>${REP[f.repetir]}${ic('chev', 'chev')}</b></button>
     </div>
     <p class="gl">Opcional</p>
-    <div class="seg s3">${Object.entries({ escritorio: 'Escritório', fora: 'Fora', online: 'Online' }).map(([k, t]) => `<button class="${f.onde === k ? 'on' : ''}" data-a="fonde" data-v="${k}">${t}</button>`).join('')}</div>
+    <div class="seg s3">${Object.entries({ escritorio: 'Escritório', online: 'Online', fora: 'Outro' }).map(([k, t]) => `<button class="${f.onde === k ? 'on' : ''}" data-a="fonde" data-v="${k}">${t}</button>`).join('')}</div>
     <div class="grp">
       ${f.onde === 'online' ? `<label class="stack"><span>Link da reunião</span><input id="fl" value="${esc(f.link)}" placeholder="meet.google.com/…" inputmode="url" autocomplete="off"></label>` : ''}
       <label class="stack"><span>WhatsApp</span><input id="fw" value="${esc(f.whatsapp)}" placeholder="(00) 00000-0000" inputmode="tel" autocomplete="off"></label>
