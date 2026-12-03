@@ -488,21 +488,22 @@ function pararVoz(enviar) {
 }
 function ouvir(btn) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR || !btn) return;
-  if (REC) { pararVoz(true); return; }
+  if (REC) { if (REC.ativo) { pararVoz(true); return; } try { REC.enviar = false; REC.abort(); } catch (_) {} REC = null; }
   const rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = true;
-  rec.enviar = true; rec.txt = '';
+  rec.enviar = true; rec.txt = ''; rec.ativo = false;
   const out = document.getElementById('dt'), st = document.getElementById('vst');
-  btn.classList.add('on'); if (st) st.textContent = 'Ouvindo… toque no microfone para enviar';
+  const pronto = msg => { if (REC === rec) REC = null; btn.classList.remove('on'); if (st && document.body.contains(st)) st.textContent = msg; };
+  if (st) st.textContent = 'Iniciando…';
+  rec.onstart = () => { rec.ativo = true; btn.classList.add('on'); if (st) st.textContent = 'Ouvindo… toque no microfone para enviar'; };
   rec.onresult = e => { rec.txt = [...e.results].map(x => x[0].transcript).join(' ').trim(); if (out) { out.textContent = rec.txt; out.classList.add('on'); } };
   rec.onend = () => {
-    REC = null; btn.classList.remove('on');
-    if (!rec.enviar) return;
-    if (rec.txt) aplicarVoz(rec.txt);
-    else if (st && document.body.contains(st)) st.textContent = 'Não ouvi nada. Toque no microfone para tentar de novo.';
+    const ok = rec.enviar && rec.txt; pronto(rec.txt ? '' : 'Toque no microfone para falar');
+    if (ok) aplicarVoz(rec.txt);
   };
-  rec.onerror = e => { if (e.error === 'aborted') return; if (e.error === 'not-allowed') toast('Libere o microfone para o app'); };
+  rec.onerror = e => { rec.enviar = rec.enviar && !!rec.txt; if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Libere o microfone para o app'); };
   REC = rec;
-  try { rec.start(); } catch (_) { REC = null; btn.classList.remove('on'); }
+  try { rec.start(); } catch (_) { pronto('Toque no microfone para falar'); return; }
+  setTimeout(() => { if (REC === rec && !rec.ativo) { rec.enviar = false; try { rec.abort(); } catch (_) {} pronto('Toque no microfone para falar'); } }, 1500);
 }
 function aplicarVoz(txt) {
   const r = interpretar(txt);
