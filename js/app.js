@@ -1,7 +1,7 @@
 const { createClient } = window.supabase;
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
-const ESPERA = new Promise(r => setTimeout(r, Math.max(0, 800 - (performance.now() - (window.T0 || 0)))));
+const ESPERA = new Promise(r => setTimeout(r, Math.max(0, 700 - (performance.now() - (window.T0 || 0))))).then(() => window.barraFim ? window.barraFim() : 0);
 const RECUP = /type=recovery/.test(location.hash);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 const $app = document.getElementById('app');
