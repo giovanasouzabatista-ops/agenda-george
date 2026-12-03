@@ -479,7 +479,7 @@ function vDitar() {
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v34</small></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v35</small></div>`, 'form');
   ouvir(document.querySelector('.micb'));
 }
 function pararVoz(enviar) {
@@ -497,7 +497,13 @@ function ouvir(btn) {
   if (st) st.textContent = 'Iniciando…';
   const liga = () => { rec.ativo = true; btn.classList.add('on'); if (st && document.body.contains(st)) st.textContent = 'Ouvindo… toque no microfone para salvar'; };
   rec.onstart = liga; rec.onaudiostart = liga;
-  rec.onresult = e => { rec.txt = [...e.results].map(x => x[0].transcript).join(' ').trim(); if (out) { out.textContent = rec.txt; out.classList.add('on'); } };
+  rec.fin = '';
+  rec.onresult = e => {
+    let tmp = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) rec.fin += ' ' + t; else tmp += ' ' + t; }
+    rec.txt = (rec.fin + tmp).replace(/\s+/g, ' ').trim();
+    if (out && rec.txt) { out.textContent = rec.txt; out.classList.add('on'); }
+  };
   rec.onend = () => {
     const ok = rec.enviar && rec.txt; pronto(rec.txt ? 'Salvando…' : 'Toque no microfone para falar');
     if (ok) aplicarVoz(rec.txt);
@@ -640,7 +646,7 @@ async function salvar(forcar = false) {
     if (cf.length) {
       const x = cf[0];
       const n = cf.length;
-      const nome = x.oc ? 'outro compromisso' : `<b>${esc(x.c.com_quem)}</b>`;
+      const nome = x.oc ? 'um compromisso do George' : `<b>${esc(x.c.com_quem)}</b>`;
       abrir(`<div class="avi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4z" fill="none" stroke="#f2b631" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.2" stroke="#f2b631" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.9" r="1" fill="#f2b631"/></svg></div>
         <h3>Horário ocupado</h3>
         <p>${diaTxt(F.data)}, das ${hm(x.c.hora)} às ${fimH(x.c.hora, x.c.duracao_min)}, já tem ${nome}${cf.length > 1 ? ` e mais ${cf.length - 1}` : ''}.</p>
