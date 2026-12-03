@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--bg:#0f0f11;--s1:#1a1a1e;--s2:#25252a;--hl:rgba(255,255,255,.07);--hl2:rgba(255,255,255,.12);--ink:#f2f2f3;--ink2:#c9cbcf;--mut:#8a8d93;--mut2:#5f6267;--wine:#e3302b;--wine2:#ff5a50;--wineT:rgba(227,48,43,.16);--sil:#c4c7cc;--grad:linear-gradient(160deg,rgba(240,72,62,.97),rgba(227,48,43,.95) 45%,rgba(176,30,26,.96));--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+:root{color-scheme:dark;--bg:#0f0f11;--s1:#1a1a1e;--s2:#25252a;--hl:rgba(255,255,255,.07);--hl2:rgba(255,255,255,.12);--ink:#f2f2f3;--ink2:#c9cbcf;--mut:#8a8d93;--mut2:#5f6267;--wine:#e3302b;--wine2:#ff5a50;--wineT:rgba(196,10,10,.16);--sil:#c4c7cc;--grad:linear-gradient(160deg,rgba(240,72,62,.97),rgba(196,10,10,.95) 45%,rgba(176,30,26,.96));--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",Inter,system-ui,-apple-system,sans-serif;font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
@@ -88,7 +88,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .row h3{margin:0;font-size:14.5px;font-weight:500;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
 .row .mm{font-size:11.5px;color:var(--mut);margin-top:2px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .row .mm svg{width:13px;height:13px}
-.row.now .b{background:linear-gradient(90deg,rgba(227,48,43,.16),transparent 85%);margin-left:-10px;padding-left:10px;border-radius:10px;border-color:transparent}
+.row.now .b{background:linear-gradient(90deg,rgba(196,10,10,.16),transparent 85%);margin-left:-10px;padding-left:10px;border-radius:10px;border-color:transparent}
 .row.done h3{color:var(--mut);text-decoration:line-through;text-decoration-color:var(--mut2)}
 .row.done .k{color:var(--mut2)}
 .row.done .rail i{background:var(--bg);box-shadow:0 0 0 1.5px var(--mut2) inset,0 0 0 3px var(--bg)}
@@ -117,7 +117,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .cal .d.x{color:var(--mut2)}
 .cal .d.t>span{color:var(--wine2);font-weight:700}
 .cal .d.sel{background:var(--wineT);box-shadow:inset 0 0 0 1px rgba(255,90,80,.55)}
-.cal .d em{font-style:normal;font-size:8.5px;line-height:1.35;padding:0 2px 0 4px;border-radius:3px;background:rgba(227,48,43,.35);color:#f0d6d3;white-space:nowrap;overflow:hidden;box-shadow:inset 2px 0 0 var(--wine2)}
+.cal .d em{font-style:normal;font-size:8.5px;line-height:1.35;padding:0 2px 0 4px;border-radius:3px;background:rgba(196,10,10,.35);color:#f0d6d3;white-space:nowrap;overflow:hidden;box-shadow:inset 2px 0 0 var(--wine2)}
 .cal .d em.s{background:rgba(196,199,204,.14);color:var(--ink2);box-shadow:inset 2px 0 0 var(--sil)}
 .cal .d em.o{background:var(--s1);color:var(--mut);box-shadow:inset 2px 0 0 #4a4c50}
 .cal .d small{font-size:8.5px;color:var(--mut)}
@@ -242,7 +242,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .week s{width:5px;height:5px;border-radius:50%;background:transparent}
 .week .ev s{background:var(--mut2)}
 .week .td b{color:var(--wine2)}
-.week .on{background:var(--grad);color:rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 12px 26px -12px rgba(227,48,43,.8)}
+.week .on{background:var(--grad);color:rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 12px 26px -12px rgba(196,10,10,.8)}
 .week .on b{color:#fff}.week .on s{background:#fff}
 .scroll{padding:18px 20px 130px}
 /* linha do tempo com cartões */
@@ -267,7 +267,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .qa,.ok{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--s2);color:#6cc790}
 .qa svg,.ok svg{width:17px;height:17px}
 .ok{color:var(--mut)}.ok.on{background:var(--ink);color:var(--bg)}
-.card.wine{background:var(--grad);box-shadow:0 18px 34px -18px rgba(227,48,43,.85),inset 0 1px 0 rgba(255,255,255,.2)}
+.card.wine{background:var(--grad);box-shadow:0 18px 34px -18px rgba(196,10,10,.85),inset 0 1px 0 rgba(255,255,255,.2)}
 .card.wine::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 200' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-width='.7'%3E%3Cpath d='M0 150C80 90 140 190 230 120S350 40 400 70'/%3E%3Cpath d='M0 158C80 100 140 196 230 128S350 50 400 80'/%3E%3Cpath d='M0 166C80 110 140 202 230 136S350 60 400 90'/%3E%3Cpath d='M0 174C80 120 140 208 230 144S350 70 400 100'/%3E%3Cpath d='M0 182C80 130 140 214 230 152S350 80 400 110'/%3E%3Cpath d='M0 190C80 140 140 220 230 160S350 90 400 120'/%3E%3C/g%3E%3C/svg%3E") center/cover no-repeat}
 .card.wine .tg{background:rgba(255,255,255,.18);color:#fff}
 .card.wine .hr,.card.wine .mm{color:rgba(255,255,255,.78)}
@@ -285,7 +285,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .dock{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + var(--sab));display:flex;align-items:center;gap:6px;padding:6px;border-radius:999px;background:rgba(30,30,34,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 0 0 1px var(--hl2),0 20px 40px -14px rgba(0,0,0,.9);z-index:5}
 .dock button{height:50px;min-width:92px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--mut)}
 .dock button.on{color:var(--ink);background:var(--s2)}
-.dock .plus{min-width:0;width:58px;height:58px;margin:-10px 4px;background:var(--grad);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 12px 24px -8px rgba(227,48,43,.9)}
+.dock .plus{min-width:0;width:58px;height:58px;margin:-10px 4px;background:var(--grad);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 12px 24px -8px rgba(196,10,10,.9)}
 .dock .plus svg{width:24px;height:24px;stroke-width:2}
 /* calendário celular */
 .calc{background:var(--s1);border-radius:28px;padding:14px 12px 10px;box-shadow:inset 0 0 0 1px var(--hl)}
@@ -332,3 +332,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .tl b::before{background:#e3302b}
 .nb .ok{color:var(--ink)}
 .nb .ok{width:auto;height:auto;background:none;border-radius:0;display:block}
+/* v6: vermelho escolhido (3º da paleta, mais aberto) */
+:root{--wine:#c40a0a;--grad:linear-gradient(160deg,rgba(214,28,28,.97),rgba(196,10,10,.96) 45%,rgba(160,6,6,.97))}
+.nowl,.nowl::before,.legend i,.tl b::before{background:#c40a0a}
+.evt,.mg em{box-shadow:inset 2px 0 0 #c40a0a}
