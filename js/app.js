@@ -355,7 +355,7 @@ function vDet(id, dia) {
     <div class="grp">
       ${c.onde ? `<div><span>Onde</span><b>${ONDE[c.onde]}</b></div>` : ''}
       <div><span>Repetir</span><b>${REP[c.repetir || 'nao']}</b></div>
-      <div><span>Alarme</span><b>${ic('bell')}30 min antes</b></div>
+      <div><span>Alarme</span><b>${ic('bell')}20 min antes</b></div>
       ${c.observacao ? `<div class="stack" style="padding:10px 14px"><span>Observação</span><div style="white-space:pre-wrap">${esc(c.observacao)}</div></div>` : ''}
     </div>
     <div class="grp act">
@@ -399,7 +399,7 @@ function vForm() {
       <label class="stack"><span>WhatsApp</span><input id="fw" value="${esc(f.whatsapp)}" placeholder="(00) 00000-0000" inputmode="tel" autocomplete="off"></label>
       <label class="stack"><span>Observação</span><textarea id="fo" rows="2" placeholder="Ex.: levar balanço de 2026">${esc(f.observacao)}</textarea></label>
     </div>
-    <div class="foot">${ic('bell')}O alarme toca 30 min antes.</div>`, 'form');
+    <div class="foot">${ic('bell')}O alarme toca 20 min antes.</div>`, 'form');
 }
 function lerForm() {
   if (!F) return;
