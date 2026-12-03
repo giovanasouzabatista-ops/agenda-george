@@ -504,3 +504,8 @@ body:has(.login){background:var(--brilho),var(--curva) bottom/100% 160px no-repe
  .main{padding-bottom:16px}.bar{padding:14px 0 12px}
 }
 @media (max-height:720px){ .side .logo{width:104px} .legend{display:none} }
+.boot>div{display:flex;flex-direction:column;align-items:center;gap:28px}
+.ld{width:140px;height:2px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+.ld i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8e0d18,#cc1f2f);transform-origin:left;animation:carrega 1.8s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes carrega{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.boot{background:radial-gradient(180px 150px at -30px -30px,rgba(182,16,28,.38),transparent 80%)}

@@ -618,7 +618,7 @@ sb.auth.onAuthStateChange((ev, sess) => {
   if (ev === 'SIGNED_OUT') { S.papel = null; }
 });
 (async () => {
-  const { data } = await sb.auth.getSession();
+  const [{ data }] = await Promise.all([sb.auth.getSession(), new Promise(r => setTimeout(r, 1800))]);
   if (data.session && (RECUP || S.recup)) { S.recup = true; S.login = { modo: 'nova', msg: '' }; vLogin(); } else if (data.session) await aposLogin(data.session.user); else vLogin();
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
