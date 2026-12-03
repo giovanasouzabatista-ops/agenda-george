@@ -60,7 +60,7 @@ function caiNoDia(c, dia) {
   if (c.repetir === 'nao' || !c.repetir) return dia === c.data;
   if (c.repetir === 'dia') return true;
   const a = pd(c.data), b = pd(dia);
-  if (c.repetir === 'semana') return a.getDay() === b.getDay();
+  if (c.repetir === 'semana') return c.dias_semana?.length ? c.dias_semana.includes(b.getDay()) : a.getDay() === b.getDay();
   if (c.repetir === 'mes') return a.getDate() === b.getDate();
   return false;
 }
@@ -167,7 +167,7 @@ function linha(x, dia, destaque) {
   const tag = x.oc ? 'Ocupado' : agora ? 'Agora' : p ? 'Pessoal' : 'Reunião';
   const meta = x.oc ? '' : [
     c.onde ? esc(ONDE[c.onde]) : '',
-    c.repetir && c.repetir !== 'nao' ? REP[c.repetir] : '',
+    c.repetir && c.repetir !== 'nao' ? repTxt(c) : '',
     c.criado_por === 'recepcao' && george() ? 'pela recepção' : '',
   ].filter(Boolean).join(' · ');
   const hi = destaque && !x.oc && !x.feito;
@@ -362,6 +362,8 @@ function vMesD(a) {
 
 /* ---------------- folhas ---------------- */
 function abrir(html, cls = '') {
+  const sh = $layer.querySelector('.sheet');
+  if (sh) { sh.className = `sheet ${cls} fixo`; sh.innerHTML = `<div class="gb"></div>${html}`; return; }
   $layer.innerHTML = `<div class="dim" data-a="fechar"></div><div class="sheet ${cls}" role="dialog"><div class="gb"></div>${html}</div>`;
   document.body.style.overflow = 'hidden';
 }
@@ -376,7 +378,7 @@ function vDet(id, dia) {
     ${c.criado_por === 'recepcao' ? `<div class="by"><i></i>Marcado pela recepção</div>` : ''}</div>
     <div class="grp">
       ${c.onde ? `<div><span>Onde</span><b>${ONDE[c.onde]}</b></div>` : ''}
-      <div><span>Repetir</span><b>${REP[c.repetir || 'nao']}</b></div>
+      <div><span>Repetir</span><b>${repTxt(c)}</b></div>
       <div><span>Alarme</span><b>${ic('bell')}20 min antes</b></div>
       ${c.observacao ? `<div class="stack" style="padding:10px 14px"><span>Observação</span><div style="white-space:pre-wrap">${esc(c.observacao)}</div></div>` : ''}
     </div>
@@ -402,14 +404,14 @@ async function vAlarme() {
 /* formulário */
 let F = null;
 function novo(pre = {}) {
-  F = { id: null, tipo: george() ? 'reuniao' : 'reuniao', com_quem: '', data: pre.data || S.dia || hoje(), hora: pre.hora || proxHora(), duracao_min: 60, repetir: 'nao', onde: 'escritorio', link: '', whatsapp: '', observacao: '', qual: pre.data && pre.data !== hoje() ? 'outro' : 'hoje' };
+  F = { id: null, tipo: george() ? 'reuniao' : 'reuniao', com_quem: '', data: pre.data || S.dia || hoje(), hora: pre.hora || proxHora(), duracao_min: 60, repetir: 'nao', dias: [], onde: 'escritorio', link: '', whatsapp: '', observacao: '', qual: pre.data && pre.data !== hoje() ? 'outro' : 'hoje' };
   if (F.data === hoje()) F.qual = 'hoje'; else if (F.data === add(hoje(), 1)) F.qual = 'amanha'; else F.qual = 'outro';
   vForm();
 }
 function proxHora() { const n = new Date(); let m = n.getHours() * 60 + n.getMinutes(); m = Math.ceil((m + 1) / 15) * 15; if (m >= 24 * 60) m = 9 * 60; return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; }
 function editar(id) {
   const c = S.itens.find(x => x.id === id); if (!c) return;
-  F = { ...c, hora: hm(c.hora), link: c.link || '', whatsapp: c.whatsapp || '', observacao: c.observacao || '', onde: c.onde || 'escritorio' };
+  F = { ...c, dias: c.dias_semana?.length ? [...c.dias_semana] : [pd(c.data).getDay()], hora: hm(c.hora), link: c.link || '', whatsapp: c.whatsapp || '', observacao: c.observacao || '', onde: c.onde || 'escritorio' };
   F.qual = F.data === hoje() ? 'hoje' : F.data === add(hoje(), 1) ? 'amanha' : 'outro';
   vForm();
 }
@@ -424,6 +426,7 @@ function vForm() {
       <button data-a="fhora"><span>Horário</span><b class="big">${f.hora}${ic('chev', 'chev')}</b></button>
       <button data-a="frep"><span>Repetir</span><b>${REP[f.repetir]}${ic('chev', 'chev')}</b></button>
     </div>
+    ${f.repetir === 'semana' ? `<p class="gl">Em quais dias?</p><div class="dias">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="${f.dias.includes(i) ? 'on' : ''}" data-a="fdia" data-v="${i}">${SEMC[i]}</button>`).join('')}</div>` : ''}
     <p class="gl">Opcional</p>
     <div class="seg s3">${Object.entries({ escritorio: 'Escritório', online: 'Online', fora: 'Outro' }).map(([k, t]) => `<button class="${f.onde === k ? 'on' : ''}" data-a="fonde" data-v="${k}">${t}</button>`).join('')}</div>
     <div class="grp">
@@ -460,20 +463,27 @@ function ligarRodas(onChange) {
     items.forEach((x, j) => x.addEventListener('click', () => w.scrollTo({ top: j * 36, behavior: 'smooth' })));
   });
 }
+function moverRoda(k, v) {
+  const w = document.querySelector(`.wh[data-k="${k}"]`); if (!w) return;
+  const i = [...w.children].findIndex(x => x.dataset.v === v); if (i >= 0) w.scrollTop = i * 36;
+}
 function vHora() {
   lerForm();
   const [h, m] = F.hora.split(':');
   const H = Array.from({ length: 24 }, (_, i) => [pad(i), pad(i)]);
-  const M = ['00', '15', '30', '45'].map(x => [x, x]);
-  const mm = M.some(x => x[0] === m) ? m : '00';
+  const M = Array.from({ length: 60 }, (_, i) => [pad(i), pad(i)]);
+  const mm = m;
   const tmp = { h, m: mm };
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Horário</b><button class="ok" data-a="okhora">OK</button></div>
     <div class="whs"><div class="band"></div>${roda(H, h, 'h')}<div class="colon">:</div>${roda(M, mm, 'm')}</div>
-    <p class="wcap">Role para escolher</p>
+    <p class="wcap">Role ou digite:</p><div class="tin"><input id="tin" type="time" value="${h}:${mm}"></div>
     <div class="grp" style="margin-top:12px"><button data-a="fdur"><span>Duração</span><b>${durTxt(F.duracao_min)}${ic('chev', 'chev')}</b></button></div>`, 'form');
   vHora.tmp = tmp;
-  ligarRodas((k, v) => { tmp[k] = v; });
+  const tin = document.getElementById('tin');
+  ligarRodas((k, v) => { tmp[k] = v; tin.value = `${tmp.h}:${tmp.m}`; });
+  tin.addEventListener('change', () => { const [a, b] = tin.value.split(':'); if (!b) return; tmp.h = a; tmp.m = b; moverRoda('h', a); moverRoda('m', b); });
 }
+const repTxt = c => c.repetir === 'semana' && c.dias_semana?.length ? (c.dias_semana.length === 7 ? 'Todo dia' : 'Toda ' + [...c.dias_semana].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(i => SEMC[i]).join(', ')) : REP[c.repetir || 'nao'];
 const durTxt = d => d < 60 ? `${d} min` : d % 60 ? `${Math.floor(d / 60)}h${pad(d % 60)}` : `${d / 60} h`;
 function vData() {
   lerForm();
@@ -484,10 +494,12 @@ function vData() {
   const Y = Array.from({ length: 4 }, (_, i) => [String(y0 + i), String(y0 + i)]);
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Dia</b><button class="ok" data-a="okdata">OK</button></div>
     <div class="whs"><div class="band"></div>${roda(D, String(tmp.d), 'd')}<div style="flex:2;display:flex">${roda(M, String(tmp.m), 'm')}</div>${roda(Y, String(tmp.y), 'y')}</div>
-    <p class="wcap" id="wcap">${longo(F.data)}</p>`, 'form');
+    <p class="wcap" id="wcap">${longo(F.data)}</p><div class="tin"><input id="tin" type="date" value="${F.data}"></div>`, 'form');
   vData.tmp = tmp;
   const cap = () => { const dd = Math.min(tmp.d, new Date(tmp.y, +tmp.m + 1, 0).getDate()); document.getElementById('wcap').textContent = longo(ds(new Date(tmp.y, tmp.m, dd))); };
-  ligarRodas((k, v) => { tmp[k] = +v; cap(); });
+  const tin = document.getElementById('tin');
+  ligarRodas((k, v) => { tmp[k] = +v; cap(); const dd = Math.min(tmp.d, new Date(tmp.y, +tmp.m + 1, 0).getDate()); tin.value = ds(new Date(tmp.y, tmp.m, dd)); });
+  tin.addEventListener('change', () => { if (!tin.value) return; const x = pd(tin.value); tmp.d = x.getDate(); tmp.m = x.getMonth(); tmp.y = x.getFullYear(); moverRoda('d', String(tmp.d)); moverRoda('m', String(tmp.m)); moverRoda('y', String(tmp.y)); cap(); });
 }
 function vOpts(titulo, opts, atual, acao) {
   lerForm();
@@ -513,7 +525,7 @@ async function salvar(forcar = false) {
       return;
     }
   }
-  const row = { tipo: george() ? F.tipo : 'reuniao', com_quem: F.com_quem.trim(), data: F.data, hora: F.hora, duracao_min: F.duracao_min, repetir: F.repetir, onde: F.onde || null, link: F.onde === 'online' ? (F.link.trim() || null) : null, whatsapp: F.whatsapp.trim() || null, observacao: F.observacao.trim() || null };
+  const row = { tipo: george() ? F.tipo : 'reuniao', com_quem: F.com_quem.trim(), data: F.data, hora: F.hora, duracao_min: F.duracao_min, repetir: F.repetir, dias_semana: F.repetir === 'semana' ? F.dias : null, onde: F.onde || null, link: F.onde === 'online' ? (F.link.trim() || null) : null, whatsapp: F.whatsapp.trim() || null, observacao: F.observacao.trim() || null };
   const r = F.id ? await sb.from('compromissos').update(row).eq('id', F.id) : await sb.from('compromissos').insert(row);
   if (r.error) { toast('Não salvou. Tente de novo.'); console.error(r.error); return; }
   const era = F.id; S.dia = F.data; S.anc = F.data; S.mes = F.data.slice(0, 7);
@@ -577,7 +589,8 @@ document.addEventListener('click', async e => {
     case 'fdur': vOpts('Duração', [15, 30, 45, 60, 90, 120, 180, 240].map(v => [v, durTxt(v)]), F.duracao_min, 'sdur'); break;
     case 'sdur': F.duracao_min = +d.v; vHora(); break;
     case 'frep': vOpts('Repetir', Object.entries(REP), F.repetir, 'srep'); break;
-    case 'srep': F.repetir = d.v; vForm(); break;
+    case 'srep': F.repetir = d.v; if (d.v === 'semana' && !F.dias?.length) F.dias = [pd(F.data).getDay()]; vForm(); break;
+    case 'fdia': { lerForm(); const i = +d.v; F.dias = F.dias.includes(i) ? (F.dias.length > 1 ? F.dias.filter(x => x !== i) : F.dias) : [...F.dias, i]; vForm(); break; }
     case 'salvar': salvar(); break;
     case 'forcar': salvar(true); break;
     /* computador */
