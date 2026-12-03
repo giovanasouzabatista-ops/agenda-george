@@ -532,3 +532,11 @@ body:has(.login){background:var(--brilho),var(--curva) bottom/100% 160px no-repe
 #vst{margin:0;font-size:14px;color:var(--mut)}
 .vtx{margin:0;min-height:48px;font-size:15px;color:var(--mut);font-style:italic;max-width:420px}
 .vtx.on{color:var(--ink);font-style:normal;font-size:17px;font-weight:600}
+.sheet.alerta{top:50%;bottom:auto;transform:translate(-50%,-50%);width:calc(100% - 56px);max-width:340px;padding:22px 22px 12px;text-align:center;animation:pop .18s ease-out}
+.sheet.alerta .gb{display:none}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.avi svg{width:26px;height:26px;display:block;margin:0 auto 10px}
+.sheet.alerta h3{font-size:17px;font-weight:600;margin:0 0 6px}
+.sheet.alerta p{font-size:14px;line-height:1.45;margin:0 0 18px}.sheet.alerta p b{color:var(--ink);font-weight:600}
+.sheet .sec{width:100%;height:44px;border-radius:22px;background:rgba(255,255,255,.14);color:var(--ink);font-weight:600;font-size:14px;border:0}
+.sheet .lnk{display:block;margin:6px auto 0;padding:10px;background:none;border:0;color:var(--mut);font-size:13px}

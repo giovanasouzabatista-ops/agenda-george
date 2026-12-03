@@ -478,8 +478,8 @@ function vDitar() {
   }
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
-    <p id="vst">Ouvindo… fale o compromisso</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v33</small></div>`, 'form');
+    <p id="vst">Ouvindo… toque no microfone para salvar</p>
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v34</small></div>`, 'form');
   ouvir(document.querySelector('.micb'));
 }
 function pararVoz(enviar) {
@@ -495,16 +495,17 @@ function ouvir(btn) {
   const out = document.getElementById('dt'), st = document.getElementById('vst');
   const pronto = msg => { if (REC === rec) REC = null; btn.classList.remove('on'); if (st && document.body.contains(st)) st.textContent = msg; };
   if (st) st.textContent = 'Iniciando…';
-  rec.onstart = () => { rec.ativo = true; btn.classList.add('on'); if (st) st.textContent = 'Ouvindo… toque no microfone para enviar'; };
+  const liga = () => { rec.ativo = true; btn.classList.add('on'); if (st && document.body.contains(st)) st.textContent = 'Ouvindo… toque no microfone para salvar'; };
+  rec.onstart = liga; rec.onaudiostart = liga;
   rec.onresult = e => { rec.txt = [...e.results].map(x => x[0].transcript).join(' ').trim(); if (out) { out.textContent = rec.txt; out.classList.add('on'); } };
   rec.onend = () => {
-    const ok = rec.enviar && rec.txt; pronto(rec.txt ? '' : 'Toque no microfone para falar');
+    const ok = rec.enviar && rec.txt; pronto(rec.txt ? 'Salvando…' : 'Toque no microfone para falar');
     if (ok) aplicarVoz(rec.txt);
   };
-  rec.onerror = e => { rec.enviar = rec.enviar && !!rec.txt; if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Libere o microfone para o app'); };
+  rec.onerror = e => { rec.falhou = !rec.txt; rec.enviar = rec.enviar && !!rec.txt; if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Libere o microfone para o app'); };
   REC = rec;
   try { rec.start(); } catch (_) { pronto('Toque no microfone para falar'); return; }
-  setTimeout(() => { if (REC === rec && !rec.ativo) { rec.enviar = false; try { rec.abort(); } catch (_) {} pronto('Toque no microfone para falar'); } }, 1500);
+  liga();
 }
 function aplicarVoz(txt) {
   const r = interpretar(txt);
@@ -513,7 +514,10 @@ function aplicarVoz(txt) {
   if (r.alarme !== undefined) F.alarme = r.alarme;
   if (r.dias) F.dias = r.dias; else if (F.repetir === 'semana' && !F.dias.length) F.dias = [pd(F.data).getDay()];
   F.qual = F.data === hoje() ? 'hoje' : F.data === add(hoje(), 1) ? 'amanha' : 'outro';
-  vForm(); toast('Confira e toque em Salvar');
+  vForm();
+  if (!r.com_quem) { toast('Não entendi com quem. Complete e salve.'); return; }
+  if (!r.hora) { toast('Não entendi o horário. Confira e salve.'); return; }
+  F.voz = true; salvar();
 }
 
 /* formulário */
@@ -635,9 +639,13 @@ async function salvar(forcar = false) {
     const cf = conflitos(F);
     if (cf.length) {
       const x = cf[0];
-      abrir(`<h3>Já tem algo nesse horário</h3><p>${diaTxt(F.data)}, às ${F.hora}:</p>
-        <div class="ex"><div class="t">${hm(x.c.hora)}</div><div><h4>${x.oc ? 'Ocupado' : esc(x.c.com_quem)}</h4><div class="mm">${hm(x.c.hora)} – ${fimH(x.c.hora, x.c.duracao_min)}</div></div></div>
-        <div class="bt"><button class="ghost" data-a="vform">Mudar horário</button><button class="cta" data-a="forcar">Marcar assim</button></div>`);
+      const n = cf.length;
+      const nome = x.oc ? 'outro compromisso' : `<b>${esc(x.c.com_quem)}</b>`;
+      abrir(`<div class="avi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4z" fill="none" stroke="#f2b631" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.2" stroke="#f2b631" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.9" r="1" fill="#f2b631"/></svg></div>
+        <h3>Horário ocupado</h3>
+        <p>${diaTxt(F.data)}, das ${hm(x.c.hora)} às ${fimH(x.c.hora, x.c.duracao_min)}, já tem ${nome}${cf.length > 1 ? ` e mais ${cf.length - 1}` : ''}.</p>
+        <button class="sec" data-a="vform">Escolher outro horário</button>
+        <button class="lnk" data-a="forcar">Marcar mesmo assim</button>`, 'alerta');
       return;
     }
   }
@@ -645,7 +653,9 @@ async function salvar(forcar = false) {
   const r = F.id ? await sb.from('compromissos').update(row).eq('id', F.id) : await sb.from('compromissos').insert(row);
   if (r.error) { toast('Não salvou. Tente de novo.'); console.error(r.error); return; }
   const era = F.id; S.dia = F.data; S.anc = F.data; S.mes = F.data.slice(0, 7);
-  fechar(); await carregar(); render(); toast(era ? 'Alterado' : 'Marcado');
+  const voz = F.voz ? `Marcado: ${F.com_quem.trim()} · ${diaTxt(F.data)} às ${F.hora}` : '';
+  fechar(); await carregar(); render(); toast(era ? 'Alterado' : voz || 'Marcado');
+  if (voz) { clearTimeout(toast.t); toast.t = setTimeout(() => $toast.classList.remove('on'), 4500); }
 }
 
 async function marcarOcc(id, dia, campos) {
