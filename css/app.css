@@ -527,3 +527,8 @@ body:has(.login){background:var(--brilho),var(--curva) bottom/100% 160px no-repe
 @keyframes pulsa{0%{box-shadow:0 0 0 0 rgba(205,35,48,.5)}100%{box-shadow:0 0 0 22px rgba(205,35,48,0)}}
 .bar .tt{white-space:nowrap}.bar .dsrch{width:190px;flex:none}
 [data-a=voz] svg{color:#e0303f}
+.vozc{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 6px 26px;text-align:center}
+.vozc .micb{width:88px;height:88px}.vozc .micb svg{width:36px;height:36px}
+#vst{margin:0;font-size:14px;color:var(--mut)}
+.vtx{margin:0;min-height:48px;font-size:15px;color:var(--mut);font-style:italic;max-width:420px}
+.vtx.on{color:var(--ink);font-style:normal;font-size:17px;font-weight:600}

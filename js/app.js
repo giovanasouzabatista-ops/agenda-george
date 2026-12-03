@@ -372,7 +372,7 @@ function abrir(html, cls = '') {
   $layer.innerHTML = `<div class="dim" data-a="fechar"></div><div class="sheet ${cls}" role="dialog"><div class="gb"></div>${html}</div>`;
   document.body.style.overflow = 'hidden';
 }
-function fechar() { $layer.innerHTML = ''; document.body.style.overflow = ''; F = null; }
+function fechar() { pararVoz(false); $layer.innerHTML = ''; document.body.style.overflow = ''; F = null; }
 
 /* detalhe */
 function vDet(id, dia) {
@@ -464,23 +464,45 @@ function interpretar(txt) {
   if (q) r.com_quem = q.replace(/\b(dr|dra|sr|sra)\b\.?/gi, m => m.replace('.', '') + '.').replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toUpperCase()).replace(/ (Da|De|Do|Das|Dos|E|Com|O|A|Na|No|Em)(?= )/g, w => w.toLowerCase());
   return r;
 }
+let REC = null;
 function vDitar() {
   lerForm();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><button class="ok" data-a="okditar">Pronto</button></div>
-    <p style="text-align:center">Fale, por exemplo:<br><b style="color:var(--ink)">“Reunião com Carlos Mendes amanhã às 3 da tarde”</b></p>
-    ${SR ? `<div style="display:flex;justify-content:center;margin:6px 0 14px"><button class="micb" data-a="ouvir" aria-label="Falar">${ic('mic')}</button></div>` : ''}
-    <div class="grp"><label class="stack"><span>${SR ? 'Ou toque no microfone do teclado' : 'Toque aqui e use o microfone do teclado'}</span><textarea id="dt" rows="3" placeholder="Fale ou digite…"></textarea></label></div>`, 'form');
-  if (!SR) setTimeout(() => document.getElementById('dt').focus(), 300);
+  if (!SR) {
+    abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><button class="ok" data-a="okditar">Pronto</button></div>
+      <p style="text-align:center">Toque abaixo e use o microfone do teclado</p>
+      <div class="grp"><textarea id="dt" rows="3" placeholder="Fale aqui…"></textarea></div>`, 'form');
+    setTimeout(() => document.getElementById('dt').focus(), 300);
+    return;
+  }
+  abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
+    <div class="vozc"><button class="micb" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
+    <p id="vst">Ouvindo… fale o compromisso</p>
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p></div>`, 'form');
+  ouvir(document.querySelector('.micb'));
+}
+function pararVoz(enviar) {
+  if (!REC) return;
+  REC.enviar = enviar;
+  if (enviar) REC.stop(); else REC.abort();
 }
 function ouvir(btn) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
-  const rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false;
-  const ta = document.getElementById('dt'); btn.classList.add('on');
-  rec.onresult = e => { ta.value = [...e.results].map(x => x[0].transcript).join(' '); };
-  rec.onend = () => { btn.classList.remove('on'); if (ta.value.trim()) aplicarVoz(ta.value); };
-  rec.onerror = () => { btn.classList.remove('on'); toast('Não consegui ouvir. Tente de novo.'); };
-  rec.start();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR || !btn) return;
+  if (REC) { pararVoz(true); return; }
+  const rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = true;
+  rec.enviar = true; rec.txt = '';
+  const out = document.getElementById('dt'), st = document.getElementById('vst');
+  btn.classList.add('on'); if (st) st.textContent = 'Ouvindo… toque no microfone para enviar';
+  rec.onresult = e => { rec.txt = [...e.results].map(x => x[0].transcript).join(' ').trim(); if (out) { out.textContent = rec.txt; out.classList.add('on'); } };
+  rec.onend = () => {
+    REC = null; btn.classList.remove('on');
+    if (!rec.enviar) return;
+    if (rec.txt) aplicarVoz(rec.txt);
+    else if (st && document.body.contains(st)) st.textContent = 'Não ouvi nada. Toque no microfone para tentar de novo.';
+  };
+  rec.onerror = e => { if (e.error === 'aborted') return; if (e.error === 'not-allowed') toast('Libere o microfone para o app'); };
+  REC = rec;
+  try { rec.start(); } catch (_) { REC = null; btn.classList.remove('on'); }
 }
 function aplicarVoz(txt) {
   const r = interpretar(txt);
@@ -670,7 +692,7 @@ document.addEventListener('click', async e => {
     case 'apg1': if (await marcarOcc(d.id, d.d, { apagado: true })) { fechar(); render(); toast('Apagado'); } break;
     case 'apgT': { const { error } = await sb.from('compromissos').delete().eq('id', d.id); if (error) { toast('Não apagou. Tente de novo.'); break; } fechar(); await carregar(); render(); toast('Apagado'); break; }
     /* formulário */
-    case 'vform': vForm(); break;
+    case 'vform': pararVoz(false); vForm(); break;
     case 'ftipo': lerForm(); F.tipo = d.v; vForm(); break;
     case 'fonde': lerForm(); F.onde = F.onde === d.v ? null : d.v; vForm(); break;
     case 'fqual': lerForm(); F.qual = d.v; if (d.v === 'hoje') F.data = hoje(); else if (d.v === 'amanha') F.data = add(hoje(), 1); else { if (F.data <= add(hoje(), 1)) F.data = add(hoje(), 2); vData(); break; } vForm(); break;
