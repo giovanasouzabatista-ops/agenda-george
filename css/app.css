@@ -513,3 +513,6 @@ body:has(.login){background:var(--brilho),var(--curva) bottom/100% 160px no-repe
 .spin{width:22px;height:22px;color:#c9cbd0;animation:gira .8s steps(8) infinite}
 @keyframes gira{to{transform:rotate(-360deg)}}
 .bar .tt small{font-size:13px;font-weight:500;color:var(--mut);margin-left:2px}
+.spin{display:none}
+.ld2{width:140px;height:2px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+.ld2 i{display:block;height:100%;background:linear-gradient(90deg,#8e0d18,#cc1f2f);transform-origin:left;animation:carrega 1.5s cubic-bezier(.4,0,.2,1) forwards}
