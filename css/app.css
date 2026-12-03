@@ -516,3 +516,6 @@ body:has(.login){background:var(--brilho),var(--curva) bottom/100% 160px no-repe
 .spin{display:none}
 .ld2{width:140px;height:2px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
 .ld2 i{display:block;height:100%;background:linear-gradient(90deg,#8e0d18,#cc1f2f);transform-origin:left;animation:carrega 1.5s cubic-bezier(.4,0,.2,1) forwards}
+.sw{width:46px;height:28px;border-radius:14px;background:#3a3a3f;position:relative;transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.sw.on{background:#a3111e}.sw.on::after{transform:translateX(18px)}

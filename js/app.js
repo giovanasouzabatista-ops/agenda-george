@@ -382,7 +382,7 @@ function vDet(id, dia) {
     <div class="grp">
       ${c.onde ? `<div><span>Onde</span><b>${ONDE[c.onde]}</b></div>` : ''}
       <div><span>Repetir</span><b>${repTxt(c)}</b></div>
-      <div><span>Alarme</span><b>${ic('bell')}20 min antes</b></div>
+      <div><span>Alarme</span><b>${c.alarme === false ? 'Desligado' : ic('bell') + '20 min antes'}</b></div>
       ${c.observacao ? `<div class="stack" style="padding:10px 14px"><span>Observação</span><div style="white-space:pre-wrap">${esc(c.observacao)}</div></div>` : ''}
     </div>
     <div class="grp act">
@@ -407,7 +407,7 @@ async function vAlarme() {
 /* formulário */
 let F = null;
 function novo(pre = {}) {
-  F = { id: null, tipo: george() ? 'reuniao' : 'reuniao', com_quem: '', data: pre.data || S.dia || hoje(), hora: pre.hora || proxHora(), duracao_min: 60, repetir: 'nao', dias: [], onde: 'escritorio', link: '', whatsapp: '', observacao: '', qual: pre.data && pre.data !== hoje() ? 'outro' : 'hoje' };
+  F = { id: null, tipo: george() ? 'reuniao' : 'reuniao', com_quem: '', data: pre.data || S.dia || hoje(), hora: pre.hora || proxHora(), duracao_min: 60, repetir: 'nao', dias: [], alarme: true, onde: 'escritorio', link: '', whatsapp: '', observacao: '', qual: pre.data && pre.data !== hoje() ? 'outro' : 'hoje' };
   if (F.data === hoje()) F.qual = 'hoje'; else if (F.data === add(hoje(), 1)) F.qual = 'amanha'; else F.qual = 'outro';
   vForm();
 }
@@ -437,7 +437,7 @@ function vForm() {
       <label class="stack"><span>WhatsApp</span><input id="fw" value="${esc(f.whatsapp)}" placeholder="(00) 00000-0000" inputmode="tel" autocomplete="off"></label>
       <label class="stack"><span>Observação</span><textarea id="fo" rows="2" placeholder="Ex.: levar balanço de 2026">${esc(f.observacao)}</textarea></label>
     </div>
-    <div class="foot">${ic('bell')}O alarme toca 20 min antes.</div>`, 'form');
+    <div class="grp"><button data-a="falarme" role="switch" aria-checked="${f.alarme !== false}"><span style="color:var(--ink);display:flex;gap:8px;align-items:center">${ic('bell')}Alarme <small style="color:var(--mut)">20 min antes</small></span><i class="sw ${f.alarme !== false ? 'on' : ''}"></i></button></div>`, 'form');
 }
 function lerForm() {
   if (!F) return;
@@ -528,7 +528,7 @@ async function salvar(forcar = false) {
       return;
     }
   }
-  const row = { tipo: george() ? F.tipo : 'reuniao', com_quem: F.com_quem.trim(), data: F.data, hora: F.hora, duracao_min: F.duracao_min, repetir: F.repetir, dias_semana: F.repetir === 'semana' ? F.dias : null, onde: F.onde || null, link: F.onde === 'online' ? (F.link.trim() || null) : null, whatsapp: F.whatsapp.trim() || null, observacao: F.observacao.trim() || null };
+  const row = { tipo: george() ? F.tipo : 'reuniao', com_quem: F.com_quem.trim(), data: F.data, hora: F.hora, duracao_min: F.duracao_min, repetir: F.repetir, alarme: F.alarme !== false, dias_semana: F.repetir === 'semana' ? F.dias : null, onde: F.onde || null, link: F.onde === 'online' ? (F.link.trim() || null) : null, whatsapp: F.whatsapp.trim() || null, observacao: F.observacao.trim() || null };
   const r = F.id ? await sb.from('compromissos').update(row).eq('id', F.id) : await sb.from('compromissos').insert(row);
   if (r.error) { toast('Não salvou. Tente de novo.'); console.error(r.error); return; }
   const era = F.id; S.dia = F.data; S.anc = F.data; S.mes = F.data.slice(0, 7);
@@ -593,6 +593,7 @@ document.addEventListener('click', async e => {
     case 'sdur': F.duracao_min = +d.v; vHora(); break;
     case 'frep': vOpts('Repetir', Object.entries(REP), F.repetir, 'srep'); break;
     case 'srep': F.repetir = d.v; if (d.v === 'semana' && !F.dias?.length) F.dias = [pd(F.data).getDay()]; vForm(); break;
+    case 'falarme': lerForm(); F.alarme = F.alarme === false; vForm(); break;
     case 'fdia': { lerForm(); const i = +d.v; F.dias = F.dias.includes(i) ? (F.dias.length > 1 ? F.dias.filter(x => x !== i) : F.dias) : [...F.dias, i]; vForm(); break; }
     case 'salvar': salvar(); break;
     case 'forcar': salvar(true); break;
