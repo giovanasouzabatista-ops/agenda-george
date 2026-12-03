@@ -276,7 +276,7 @@ function vDesk() {
       <button class="pill" data-a="dhoje">Hoje</button>
       <button class="ic" data-a="dnav" data-n="-1" aria-label="Anterior">${ic('left')}</button>
       <button class="ic" data-a="dnav" data-n="1" aria-label="Próximo">${ic('chev')}</button>
-      <h2>${tit}</h2>
+      <h2 class="tt">${ic('cal')}<span>${tit}</span></h2>
       <label class="pill dsrch">${ic('srch')}<input id="q" placeholder="Buscar" value="${esc(S.q)}" autocomplete="off"></label>
       <div class="seg"><button class="${S.dview === 'semana' ? 'on' : ''}" data-a="dview" data-v="semana">Semana</button><button class="${S.dview === 'mes' ? 'on' : ''}" data-a="dview" data-v="mes">Mês</button></div>
     </div>
@@ -312,13 +312,13 @@ function vSemana(seg) {
     let col = '';
     for (let h = H0; h < H1; h++) col += `<div class="l" data-a="slot" data-d="${s}" data-h="${pad(h)}:00"></div>`;
     for (const x of doDia(s)) {
-      const c = x.c, top = 52 + (min(c.hora) / 60 - H0) * PX, ht = Math.max(22, (c.duracao_min || 60) / 60 * PX - 3);
+      const c = x.c, top = 64 + (min(c.hora) / 60 - H0) * PX, ht = Math.max(22, (c.duracao_min || 60) / 60 * PX - 3);
       col += `<button class="evt ${x.oc ? 'o' : c.tipo === 'pessoal' ? 'p' : ''} ${x.feito ? 'done' : ''}" style="top:${top}px;height:${ht}px" ${x.oc ? '' : `data-a="det" data-id="${c.id}" data-d="${s}"`}>
         <b>${x.oc ? 'Ocupado' : esc(c.com_quem)}</b><span>${hm(c.hora)} – ${fimH(c.hora, c.duracao_min)}</span></button>`;
     }
     cols += `<div class="c"><div class="hd ${s === hoje() ? 'td' : ''}">${SEMC[d.getDay()]}<b>${d.getDate()}</b></div>${col}</div>`;
   }
-  const n = new Date(), nowTop = 52 + (n.getHours() + n.getMinutes() / 60 - H0) * PX;
+  const n = new Date(), nowTop = 64 + (n.getHours() + n.getMinutes() / 60 - H0) * PX;
   const inWeek = hoje() >= ds(seg) && hoje() <= add(ds(seg), 5);
   return `<div class="wkv"><div class="hrs"><div class="hd"></div>${hrs}</div>${cols}${inWeek ? `<div class="nowl" style="top:${nowTop}px"></div>` : ''}</div>`;
 }
