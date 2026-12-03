@@ -1,6 +1,7 @@
 const { createClient } = window.supabase;
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
+const ESPERA = new Promise(r => setTimeout(r, Math.max(0, 3000 - performance.now())));
 const RECUP = /type=recovery/.test(location.hash);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 const $app = document.getElementById('app');
@@ -153,7 +154,7 @@ async function aposLogin(user) {
     return;
   }
   S.papel = data.papel; S.nome = data.nome || (george() ? 'George' : 'Zélia');
-  await carregar(); render();
+  await carregar(); await ESPERA; render();
 }
 
 /* ---------------- render ---------------- */
@@ -620,8 +621,11 @@ sb.auth.onAuthStateChange((ev, sess) => {
   if (ev === 'SIGNED_OUT') { S.papel = null; }
 });
 (async () => {
-  const [{ data }] = await Promise.all([sb.auth.getSession(), new Promise(r => setTimeout(r, 3500))]);
+  const { data } = await sb.auth.getSession();
   S.pronto = true;
-  if (data.session && (RECUP || S.recup)) { S.recup = true; S.login = { modo: 'nova', msg: '' }; vLogin(); } else if (data.session) await aposLogin(data.session.user); else vLogin();
+  if (data.session && !(RECUP || S.recup)) return aposLogin(data.session.user);
+  await ESPERA;
+  if (data.session) { S.recup = true; S.login = { modo: 'nova', msg: '' }; }
+  vLogin();
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
