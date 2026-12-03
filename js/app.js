@@ -404,6 +404,82 @@ async function vAlarme() {
     <div class="bt1"><button class="ghost" data-a="fechar">Fechar</button></div>`);
 }
 
+/* marcar por voz */
+const NUM = { um: 1, uma: 1, dois: 2, duas: 2, 'três': 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12 };
+function interpretar(txt) {
+  const sem = w => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const orig = txt.toLowerCase().replace(/[.,!?;]/g, ' ').split(/\s+/).filter(Boolean);
+  let t = ' ' + orig.map(sem).join(' ') + ' ';
+  const r = {};
+  const tira = re => { t = t.replace(re, ' '); };
+  if (/\bpessoal\b/.test(t)) { r.tipo = 'pessoal'; tira(/\b(compromisso )?pessoal\b/); }
+  if (/\b(reunião|reuniao|trabalho)\b/.test(t)) { r.tipo = r.tipo || 'reuniao'; tira(/\b(marcar |marca )?(uma )?(reunião|reuniao|trabalho)\b/); }
+  if (/\bonline\b/.test(t)) { r.onde = 'online'; tira(/\bonline\b/); }
+  if (/\bno escrit[oó]rio\b/.test(t)) { r.onde = 'escritorio'; tira(/\bno escrit[oó]rio\b/); }
+  if (/\btod[oa]s? (as )?semanas?\b/.test(t)) { r.repetir = 'semana'; tira(/\btod[oa]s? (as )?semanas?\b/); }
+  else if (/\btodo (o )?dia\b|\btodos os dias\b/.test(t)) { r.repetir = 'dia'; tira(/\btodo (o )?dia\b|\btodos os dias\b/); }
+  else if (/\btodo (o )?m[eê]s\b|\btodos os meses\b/.test(t)) { r.repetir = 'mes'; tira(/\btodo (o )?m[eê]s\b|\btodos os meses\b/); }
+  // data
+  const h0 = hoje();
+  if (/depois de amanh[aã]/.test(t)) { r.data = add(h0, 2); tira(/depois de amanh[aã]/); }
+  else if (/\bamanh[aã]\b/.test(t)) { r.data = add(h0, 1); tira(/\bamanh[aã]\b/); }
+  else if (/\bhoje\b/.test(t)) { r.data = h0; tira(/\bhoje\b/); }
+  const dias = ['domingo', 'segunda', 'ter[cç]a', 'quarta', 'quinta', 'sexta', 's[aá]bado'];
+  dias.forEach((n, i) => { const re = new RegExp(`\\b(na |no |nessa |nesse |próxima |proxima |próximo |proximo )?${n}(-feira)?( feira)?\\b`); if (!r.data && re.test(t)) { let d = h0; do d = add(d, 1); while (pd(d).getDay() !== i); r.data = d; if (r.repetir === 'semana') r.dias = [i]; tira(re); } });
+  const md = t.match(/\bdia (\d{1,2})( de (janeiro|fevereiro|mar[cç]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro))?\b/);
+  if (md && !r.data) {
+    const hj = pd(h0); let y = hj.getFullYear(), m = md[3] ? MES.findIndex(x => x.replace('ç', 'c') === md[3].replace('ç', 'c')) : hj.getMonth();
+    let d = new Date(y, m, +md[1]); if (ds(d) < h0) d = md[3] ? new Date(y + 1, m, +md[1]) : new Date(y, m + 1, +md[1]);
+    r.data = ds(d); tira(md[0]);
+  }
+  // hora
+  let mh = t.match(/\b(?:[àa]s?|ao|para as|pras)?\s*meio[- ]dia( e meia)?\b/);
+  if (mh) { r.hora = mh[1] ? '12:30' : '12:00'; tira(mh[0]); }
+  else {
+    mh = t.match(/\b(?:[àa]s?|para as|pras|por volta das)\s+(\d{1,2}|uma|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)(?:\s*(?:h|:|horas?)\s*(\d{1,2})?)?(\s*e\s*(meia|\d{1,2}))?(\s*(da|de) (manh[aã]|tarde|noite))?/)
+      || t.match(/\b(\d{1,2})(?:\s*(?:h|:)\s*(\d{2})?)(\s*e\s*(meia|\d{1,2}))?(\s*(da|de) (manh[aã]|tarde|noite))?/);
+    if (mh) {
+      let h = isNaN(+mh[1]) ? NUM[mh[1].replace('ê', 'ê')] || NUM[mh[1]] : +mh[1];
+      let m = mh[2] ? +mh[2] : mh[4] ? (mh[4] === 'meia' ? 30 : +mh[4]) : 0;
+      const per = mh[7] || '';
+      if ((/tarde|noite/.test(per) && h < 12) || (!per && h >= 1 && h <= 6)) h += 12;
+      if (h <= 23 && m <= 59) { r.hora = `${pad(h)}:${pad(m)}`; tira(mh[0]); }
+    }
+  }
+  // com quem: o que sobrou
+  let q = t.replace(/\b(marcar|marca|agendar|agenda|anotar|anota|coloca|colocar|bota|botar|um compromisso|compromisso|uma|um)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  q = q.replace(/^(com|com o|com a|do|da|de|no|na|para|pro|pra)\s+/, '').replace(/\s+(com|no|na|para|de|da|do|e)$/, '').trim();
+  if (q) { let i = 0; q = q.split(' ').map(w => { while (i < orig.length && sem(orig[i]) !== w) i++; return i < orig.length ? orig[i++] : w; }).join(' '); }
+  if (q) r.com_quem = q.replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toUpperCase()).replace(/ (Da|De|Do|Das|Dos|E|Com|O|A|Na|No|Em)(?= )/g, w => w.toLowerCase());
+  return r;
+}
+function vDitar() {
+  lerForm();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><button class="ok" data-a="okditar">Pronto</button></div>
+    <p style="text-align:center">Fale, por exemplo:<br><b style="color:var(--ink)">“Reunião com Carlos Mendes amanhã às 3 da tarde”</b></p>
+    ${SR ? `<div style="display:flex;justify-content:center;margin:6px 0 14px"><button class="micb" data-a="ouvir" aria-label="Falar">${ic('mic')}</button></div>` : ''}
+    <div class="grp"><label class="stack"><span>${SR ? 'Ou toque no microfone do teclado' : 'Toque aqui e use o microfone do teclado'}</span><textarea id="dt" rows="3" placeholder="Fale ou digite…"></textarea></label></div>`, 'form');
+  if (!SR) setTimeout(() => document.getElementById('dt').focus(), 300);
+}
+function ouvir(btn) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
+  const rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false;
+  const ta = document.getElementById('dt'); btn.classList.add('on');
+  rec.onresult = e => { ta.value = [...e.results].map(x => x[0].transcript).join(' '); };
+  rec.onend = () => { btn.classList.remove('on'); if (ta.value.trim()) aplicarVoz(ta.value); };
+  rec.onerror = () => { btn.classList.remove('on'); toast('Não consegui ouvir. Tente de novo.'); };
+  rec.start();
+}
+function aplicarVoz(txt) {
+  const r = interpretar(txt);
+  if (r.tipo && george()) F.tipo = r.tipo;
+  ['com_quem', 'data', 'hora', 'onde', 'repetir'].forEach(k => { if (r[k]) F[k] = r[k]; });
+  if (r.dias) F.dias = r.dias; else if (F.repetir === 'semana' && !F.dias.length) F.dias = [pd(F.data).getDay()];
+  F.qual = F.data === hoje() ? 'hoje' : F.data === add(hoje(), 1) ? 'amanha' : 'outro';
+  vForm(); toast('Confira e toque em Salvar');
+}
+
 /* formulário */
 let F = null;
 function novo(pre = {}) {
@@ -421,6 +497,7 @@ function editar(id) {
 function vForm() {
   const f = F, p = f.tipo === 'pessoal';
   abrir(`<div class="nb"><button class="x" data-a="fechar">Cancelar</button><b>${f.id ? 'Editar' : 'Novo compromisso'}</b><button class="ok" data-a="salvar">Salvar</button></div>
+    ${!f.id ? `<button class="dit" data-a="ditar">${ic('mic')}<span>Marcar por voz</span></button>` : ''}
     ${george() ? `<div class="seg"><button class="${!p ? 'on' : ''}" data-a="ftipo" data-v="reuniao"><i></i>Trabalho</button><button class="${p ? 'on' : ''}" data-a="ftipo" data-v="pessoal"><i class="s"></i>Pessoal</button></div>` : ''}
     <div class="grp"><label class="stack ${f.erro ? 'err' : ''}"><span>${p ? 'O quê / com quem' : 'Com quem'} *</span><input id="fq" value="${esc(f.com_quem)}" placeholder="${p ? 'Ex.: Terapia da Ana' : 'Ex.: Padaria Pão Nosso'}" autocomplete="off"></label></div>
     <div class="seg s3">${[['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['outro', 'Outro dia']].map(([k, t]) => `<button class="${f.qual === k ? 'on' : ''}" data-a="fqual" data-v="${k}">${t}</button>`).join('')}</div>
@@ -593,6 +670,9 @@ document.addEventListener('click', async e => {
     case 'sdur': F.duracao_min = +d.v; vHora(); break;
     case 'frep': vOpts('Repetir', Object.entries(REP), F.repetir, 'srep'); break;
     case 'srep': F.repetir = d.v; if (d.v === 'semana' && !F.dias?.length) F.dias = [pd(F.data).getDay()]; vForm(); break;
+    case 'ditar': vDitar(); break;
+    case 'ouvir': ouvir(el); break;
+    case 'okditar': { const v = document.getElementById('dt').value; if (v.trim()) aplicarVoz(v); else vForm(); break; }
     case 'falarme': lerForm(); F.alarme = F.alarme === false; vForm(); break;
     case 'fdia': { lerForm(); const i = +d.v; F.dias = F.dias.includes(i) ? (F.dias.length > 1 ? F.dias.filter(x => x !== i) : F.dias) : [...F.dias, i]; vForm(); break; }
     case 'salvar': salvar(); break;
