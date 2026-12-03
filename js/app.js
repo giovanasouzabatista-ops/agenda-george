@@ -469,16 +469,17 @@ function vDitar() {
   lerForm();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><button class="ok" data-a="okditar">Pronto</button></div>
-      <p style="text-align:center">Toque abaixo e use o microfone do teclado</p>
-      <div class="grp"><textarea id="dt" rows="3" placeholder="Fale aqui…"></textarea></div>`, 'form');
-    setTimeout(() => document.getElementById('dt').focus(), 300);
+    abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
+      <div class="vozc"><p id="vst">Este aparelho não liberou a voz direto no app.</p>
+      <button class="dit" data-a="tecvoz">${ic('mic')}<span>Usar o ditado do teclado</span></button>
+      <div id="tecbox" hidden style="width:100%"><div class="grp"><textarea id="dt" rows="3" placeholder="Toque no 🎤 do teclado e fale…"></textarea></div>
+      <button class="ok" data-a="okditar" style="margin:10px auto 0;display:block">Enviar</button></div></div>`, 'form');
     return;
   }
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… fale o compromisso</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v33</small></div>`, 'form');
   ouvir(document.querySelector('.micb'));
 }
 function pararVoz(enviar) {
@@ -708,6 +709,7 @@ document.addEventListener('click', async e => {
     case 'ditar': vDitar(); break;
     case 'voz': novo(isDesk() ? { data: S.anc } : { data: S.dia }); vDitar(); break;
     case 'ouvir': ouvir(el); break;
+    case 'tecvoz': { el.hidden = true; const b = document.getElementById('tecbox'); b.hidden = false; document.getElementById('dt').focus(); break; }
     case 'okditar': { const v = document.getElementById('dt').value; if (v.trim()) aplicarVoz(v); else vForm(); break; }
     case 'falarme': lerForm(); F.alarme = F.alarme === false; vForm(); break;
     case 'fdia': { lerForm(); const i = +d.v; F.dias = F.dias.includes(i) ? (F.dias.length > 1 ? F.dias.filter(x => x !== i) : F.dias) : [...F.dias, i]; vForm(); break; }
