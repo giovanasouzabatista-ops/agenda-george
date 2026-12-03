@@ -1,7 +1,8 @@
 const { createClient } = window.supabase;
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
-const ESPERA = new Promise(r => setTimeout(r, Math.max(0, 700 - (performance.now() - (window.T0 || 0))))).then(() => window.barraFim ? window.barraFim() : 0);
+const ESPERA = new Promise(r => setTimeout(r, Math.max(0, 800 - (performance.now() - (window.T0 || 0)))));
+const pronto = async () => { await ESPERA; if (window.barraFim) await window.barraFim(); };
 const RECUP = /type=recovery/.test(location.hash);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 const $app = document.getElementById('app');
@@ -154,7 +155,7 @@ async function aposLogin(user) {
   if (cache && cache.u === user.id && cache.papel) {
     S.papel = cache.papel; S.nome = cache.nome; S.itens = cache.itens || []; S.busy = cache.busy || [];
     S.occ = new Map((cache.occ || []).map(o => [o.compromisso_id + '|' + o.dia, o]));
-    await ESPERA; render();
+    await pronto(); render();
     const { data } = await sb.from('papeis').select('papel,nome').eq('email', user.email.toLowerCase()).maybeSingle();
     if (!data) { localStorage.removeItem('agenda-cache'); S.papel = null; return aposLogin(user); }
     S.papel = data.papel; S.nome = data.nome || (george() ? 'George' : 'Zélia');
@@ -167,7 +168,7 @@ async function aposLogin(user) {
     return;
   }
   S.papel = data.papel; S.nome = data.nome || (george() ? 'George' : 'Zélia');
-  await carregar(); await ESPERA; render();
+  await carregar(); await pronto(); render();
 }
 
 /* ---------------- render ---------------- */
@@ -492,7 +493,7 @@ function vDitar() {
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v37</small></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v38</small></div>`, 'form');
   ouvir(document.querySelector('.micb'));
 }
 function pararVoz(enviar) {

@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=37">
+<link rel="stylesheet" href="css/app.css?v=38">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -37,10 +37,10 @@
 <symbol id="wa" viewBox="0 0 24 24"><path d="M4 20l1.2-4.1A8.5 8.5 0 1 1 8.4 19z"/><path d="M9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.6-2-1-1 1a4.5 4.5 0 0 1-2.4-2.4l1-1-1-2z" fill="currentColor" stroke="none"/></symbol>
 </svg>
 <div id="app"><div class="boot"><div><img src="logo.png" alt=""><div class="ld2"><i></i></div></div></div></div>
-<script>window.T0=performance.now();(function(){var i=document.querySelector('.ld2 i'),p=0,fim=0,ok=null;function f(t){if(!i.isConnected)return ok&&ok();if(fim)p=Math.min(1,p+.07);else p=.92*(1-Math.exp(-(t-window.T0)/650));i.style.transform='scaleX('+p+')';if(fim&&p>=1)return setTimeout(ok,60);requestAnimationFrame(f)}requestAnimationFrame(f);window.barraFim=function(){return new Promise(function(r){if(!i.isConnected)return r();ok=r;fim=1})}})()</script>
+<script>window.T0=performance.now();(function(){var i=document.querySelector('.ld2 i'),p=0,fim=0,tf=0,pf=0,ok=null;function f(t){if(!i.isConnected)return ok&&ok();var e=t-window.T0;if(fim){var k=Math.min(1,(t-tf)/180);p=pf+(1-pf)*k}else if(e<800){var x=e/800;p=.9*(1-Math.pow(1-x,3))}else p=.9+.08*(1-Math.exp(-(e-800)/1500));i.style.transform='scaleX('+p+')';if(fim&&p>=1)return setTimeout(ok,80);requestAnimationFrame(f)}requestAnimationFrame(f);window.barraFim=function(){return new Promise(function(r){if(!i.isConnected)return r();ok=r;fim=1;tf=performance.now();pf=p})}})()</script>
 <div id="layer"></div>
 <div id="toast"></div>
 <script src="js/vendor/supabase.js"></script>
-<script type="module" src="js/app.js?v=37"></script>
+<script type="module" src="js/app.js?v=38"></script>
 </body>
 </html>
