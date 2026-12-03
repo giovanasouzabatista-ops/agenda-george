@@ -620,7 +620,7 @@ sb.auth.onAuthStateChange((ev, sess) => {
   if (ev === 'SIGNED_OUT') { S.papel = null; }
 });
 (async () => {
-  const [{ data }] = await Promise.all([sb.auth.getSession(), new Promise(r => setTimeout(r, 2500))]);
+  const [{ data }] = await Promise.all([sb.auth.getSession(), new Promise(r => setTimeout(r, 3500))]);
   S.pronto = true;
   if (data.session && (RECUP || S.recup)) { S.recup = true; S.login = { modo: 'nova', msg: '' }; vLogin(); } else if (data.session) await aposLogin(data.session.user); else vLogin();
 })();
