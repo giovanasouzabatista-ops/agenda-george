@@ -56,6 +56,7 @@ async function carregar() {
   S.itens = a.data || [];
   S.occ = new Map((b.data || []).map(o => [o.compromisso_id + '|' + o.dia, o]));
   S.busy = (c.data || []).map(x => ({ ...x, tipo: 'pessoal', ocupado: true, com_quem: 'Ocupado' }));
+  try { localStorage.setItem('agenda-cache', JSON.stringify({ u: S.user?.id, papel: S.papel, nome: S.nome, itens: S.itens, occ: [...S.occ.values()], busy: S.busy })); } catch (_) {}
 }
 
 function caiNoDia(c, dia) {
@@ -148,6 +149,18 @@ function traduz(m) {
 
 async function aposLogin(user) {
   S.user = user;
+  let cache = null;
+  try { cache = JSON.parse(localStorage.getItem('agenda-cache') || 'null'); } catch (_) {}
+  if (cache && cache.u === user.id && cache.papel) {
+    S.papel = cache.papel; S.nome = cache.nome; S.itens = cache.itens || []; S.busy = cache.busy || [];
+    S.occ = new Map((cache.occ || []).map(o => [o.compromisso_id + '|' + o.dia, o]));
+    await ESPERA; render();
+    const { data } = await sb.from('papeis').select('papel,nome').eq('email', user.email.toLowerCase()).maybeSingle();
+    if (!data) { localStorage.removeItem('agenda-cache'); S.papel = null; return aposLogin(user); }
+    S.papel = data.papel; S.nome = data.nome || (george() ? 'George' : 'Zélia');
+    await carregar(); render.keep = true; render();
+    return;
+  }
   const { data } = await sb.from('papeis').select('papel,nome').eq('email', user.email.toLowerCase()).maybeSingle();
   if (!data) {
     $app.innerHTML = `<div class="login"><img class="logo" src="logo.png" alt=""><h1>Acesso não liberado</h1><p>O e-mail ${esc(user.email)} ainda não tem permissão nesta agenda.</p><button class="ghost" data-a="sair">Sair</button></div>`;
@@ -479,7 +492,7 @@ function vDitar() {
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v36</small></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v37</small></div>`, 'form');
   ouvir(document.querySelector('.micb'));
 }
 function pararVoz(enviar) {
@@ -680,7 +693,7 @@ document.addEventListener('click', async e => {
   switch (a) {
     case 'lmodo': { const em = document.querySelector('#flogin [name=email]')?.value; S.login = { modo: d.v, msg: '', email: em }; vLogin(); break; }
     case 'olho': { const i = el.parentElement.querySelector('input'); const v = i.type === 'password'; i.type = v ? 'text' : 'password'; el.innerHTML = ic(v ? 'eyeoff' : 'eye'); el.setAttribute('aria-label', v ? 'Esconder senha' : 'Mostrar senha'); break; }
-    case 'sair': fechar(); await sb.auth.signOut(); S.papel = null; S.login = { modo: 'entrar', msg: '' }; vLogin(); break;
+    case 'sair': fechar(); localStorage.removeItem('agenda-cache'); await sb.auth.signOut(); S.papel = null; S.login = { modo: 'entrar', msg: '' }; vLogin(); break;
     case 'tab': S.tab = d.t; if (d.t === 'hoje') S.dia = hoje(); render(); break;
     case 'dia': S.dia = d.d; render(); break;
     case 'cdia': S.dia = d.d; render.keep = true; render(); break;
