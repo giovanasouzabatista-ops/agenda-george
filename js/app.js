@@ -216,6 +216,7 @@ function vMob() {
 function topo() {
   return `<div class="top"><img class="logo" src="logo.png" alt="George Contabilidade">
     ${george() ? `<button class="rb" data-a="alarme" aria-label="Configurar alarme">${ic('bell')}</button>` : ''}
+    <button class="rb" data-a="voz" aria-label="Marcar por voz">${ic('mic')}</button>
     <button class="rb" data-a="busca" aria-label="Buscar">${ic('srch')}</button>
     <button class="rb" data-a="sair" aria-label="Sair">${ic('out')}</button></div>`;
 }
@@ -303,6 +304,7 @@ function vDesk() {
       <button class="ic" data-a="dnav" data-n="1" aria-label="Próximo">${ic('chev')}</button>
       <h2 class="tt">${ic('cal')}<span>${hojeExt()}</span>${(S.dview === 'semana' ? !(hoje() >= ds(semIni()) && hoje() <= add(ds(semIni()), 6)) : S.anc.slice(0, 7) !== hoje().slice(0, 7)) ? `<small>· vendo ${tit}</small>` : ''}</h2>
       <label class="pill dsrch">${ic('srch')}<input id="q" placeholder="Buscar" value="${esc(S.q)}" autocomplete="off"></label>
+      <button class="ic" data-a="voz" aria-label="Marcar por voz" title="Marcar por voz">${ic('mic')}</button>
       <div class="seg"><button class="${S.dview === 'semana' ? 'on' : ''}" data-a="dview" data-v="semana">Semana</button><button class="${S.dview === 'mes' ? 'on' : ''}" data-a="dview" data-v="mes">Mês</button></div>
     </div>
     ${q ? `<div class="scroll" id="res" style="max-width:640px;width:100%;margin:0 auto;padding-bottom:40px">${resBusca()}</div>` : corpo}
@@ -681,6 +683,7 @@ document.addEventListener('click', async e => {
     case 'frep': vOpts('Repetir', Object.entries(REP), F.repetir, 'srep'); break;
     case 'srep': F.repetir = d.v; if (d.v === 'semana' && !F.dias?.length) F.dias = [pd(F.data).getDay()]; vForm(); break;
     case 'ditar': vDitar(); break;
+    case 'voz': novo(isDesk() ? { data: S.anc } : { data: S.dia }); vDitar(); break;
     case 'ouvir': ouvir(el); break;
     case 'okditar': { const v = document.getElementById('dt').value; if (v.trim()) aplicarVoz(v); else vForm(); break; }
     case 'falarme': lerForm(); F.alarme = F.alarme === false; vForm(); break;
