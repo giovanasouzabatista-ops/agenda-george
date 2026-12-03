@@ -139,21 +139,25 @@ function render() {
   isDesk() ? vDesk() : vMob();
 }
 
-function linha(x, dia) {
+function linha(x, dia, destaque) {
   const c = x.c, n = new Date(), nm = n.getHours() * 60 + n.getMinutes();
   const agora = dia === hoje() && !x.feito && nm >= min(c.hora) && nm < min(c.hora) + (c.duracao_min || 60);
   const p = c.tipo === 'pessoal';
-  const meta = x.oc ? `${hm(c.hora)} – ${fimH(c.hora, c.duracao_min)}` : [
-    agora ? '<span style="color:var(--wine2)">Agora</span>' : '',
+  const tag = x.oc ? 'Ocupado' : agora ? 'Agora' : p ? 'Pessoal' : 'Reunião';
+  const meta = x.oc ? '' : [
     c.onde ? esc(ONDE[c.onde]) : '',
-    c.repetir && c.repetir !== 'nao' ? `${ic('rep')}${REP[c.repetir]}` : '',
+    c.repetir && c.repetir !== 'nao' ? REP[c.repetir] : '',
     c.criado_por === 'recepcao' && george() ? 'pela recepção' : '',
-  ].filter(Boolean).join('<span class="dotsep"></span>');
-  return `<button class="row ${p ? 'p' : ''} ${x.oc ? 'o' : ''} ${x.feito ? 'done' : ''} ${agora ? 'now' : ''}" ${x.oc ? '' : `data-a="det" data-id="${c.id}" data-d="${dia}"`}>
-    <div class="t">${hm(c.hora)}</div><div class="rail"><i></i></div>
-    <div class="b"><div class="bi"><div class="k ${p ? 'p' : ''}">${x.oc ? 'Ocupado' : p ? 'Pessoal' : 'Reunião'}</div>
-    <h3>${x.oc ? 'Compromisso pessoal' : esc(c.com_quem)}</h3><div class="mm">${meta}</div></div>
-    ${x.oc ? '' : `<div class="ra">${c.whatsapp && !x.feito ? `<a class="qa" href="${waLink(c.whatsapp)}" target="_blank" rel="noopener" data-stop>${ic('wa')}</a>` : ''}${ic('chev', 'chev')}</div>`}</div></button>`;
+  ].filter(Boolean).join(' · ');
+  const hi = destaque && !x.oc && !x.feito;
+  return `<div class="tli ${x.feito ? 'done' : ''} ${hi ? 'hi' : ''}"><div class="node"><i class="${p ? 'p' : ''} ${x.oc ? 'o' : ''}"></i></div>
+    <button class="card ${hi ? 'wine' : ''} ${x.oc ? 'oc' : ''}" ${x.oc ? '' : `data-a="det" data-id="${c.id}" data-d="${dia}"`}>
+      <div class="ct"><span class="tg ${p ? 'p' : ''}">${tag}</span><span class="hr">${hm(c.hora)} – ${fimH(c.hora, c.duracao_min)}</span></div>
+      <h3>${x.oc ? 'Compromisso pessoal' : esc(c.com_quem)}</h3>
+      ${meta ? `<div class="mm">${meta}</div>` : ''}
+      ${x.oc ? '' : `<div class="cb">${c.whatsapp && !x.feito ? `<a class="qa" href="${waLink(c.whatsapp)}" target="_blank" rel="noopener" data-stop aria-label="WhatsApp">${ic('wa')}</a>` : ''}
+        <span class="ok ${x.feito ? 'on' : ''}" data-a="feito" data-id="${c.id}" data-d="${dia}" aria-label="Marcar como feito">${ic('check')}</span></div>`}
+    </button></div>`;
 }
 
 function listaDia(dia) {
@@ -161,12 +165,11 @@ function listaDia(dia) {
   if (!l.length) {
     const nx = proximo();
     return `<div class="empty"><div class="g">${ic('calok')}</div><h2>Sem compromissos</h2><p>${dia === hoje() ? 'Nada marcado para hoje.' : 'Nada marcado neste dia.'}</p>
-    ${nx && nx.dia !== dia ? `<button class="nx" data-a="det" data-id="${nx.c.id}" data-d="${nx.dia}"><span>Próximo · ${diaTxt(nx.dia)} às ${hm(nx.c.hora)}</span><h3>${esc(nx.c.com_quem)}</h3></button>` : ''}</div>`;
+    ${nx && nx.dia !== dia ? `<button class="card nx" data-a="det" data-id="${nx.c.id}" data-d="${nx.dia}"><div class="ct"><span class="tg">Próximo</span><span class="hr">${diaTxt(nx.dia)} · ${hm(nx.c.hora)}</span></div><h3>${esc(nx.c.com_quem)}</h3></button>` : ''}</div>`;
   }
-  const meus = l.filter(x => !x.oc), feitos = meus.filter(x => x.feito).length;
-  return `<div class="lh"><span>${l.length} ${l.length > 1 ? 'compromissos' : 'compromisso'}</span><span>${feitos ? `${feitos} feito${feitos > 1 ? 's' : ''}` : ''}</span></div>
-  ${meus.length ? `<div class="bar1"><i style="width:${Math.round(feitos / meus.length * 100)}%"></i></div>` : ''}
-  ${l.map(x => linha(x, dia)).join('')}`;
+  const n = new Date(), nm = n.getHours() * 60 + n.getMinutes();
+  let hiIdx = l.findIndex(x => !x.oc && !x.feito && (dia !== hoje() || min(x.c.hora) + (x.c.duracao_min || 60) > nm));
+  return `<div class="tl2">${l.map((x, i) => linha(x, dia, i === hiIdx)).join('')}</div>`;
 }
 
 /* ----- celular ----- */
@@ -177,8 +180,10 @@ function vMob() {
   else if (S.tab === 'hoje') corpo = vHoje();
   else corpo = vCal();
   $app.innerHTML = `<div class="m">${corpo}
-    ${S.busca ? '' : `<div class="fab"><button class="cta" data-a="novo">${ic('plus')}Novo compromisso</button></div>
-    <nav class="tab"><button class="${S.tab === 'hoje' ? 'on' : ''}" data-a="tab" data-t="hoje">${ic('today')}Hoje</button><button class="${S.tab === 'cal' ? 'on' : ''}" data-a="tab" data-t="cal">${ic('cal')}Calendário</button></nav>`}</div>`;
+    ${S.busca ? '' : `<nav class="dock">
+      <button class="${S.tab === 'hoje' ? 'on' : ''}" data-a="tab" data-t="hoje" aria-label="Hoje">${ic('today')}<span>Hoje</span></button>
+      <button class="plus" data-a="novo" aria-label="Novo compromisso">${ic('plus')}</button>
+      <button class="${S.tab === 'cal' ? 'on' : ''}" data-a="tab" data-t="cal" aria-label="Calendário">${ic('cal')}<span>Agenda</span></button></nav>`}</div>`;
   const s = document.querySelector('.scroll'); if (s && render.keep) s.scrollTop = sc;
   render.keep = false;
   if (S.busca) { const i = document.getElementById('q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
@@ -186,8 +191,8 @@ function vMob() {
 
 function topo() {
   return `<div class="top"><img class="logo" src="logo.png" alt="George Contabilidade">
-    <button class="ic" data-a="busca" aria-label="Buscar">${ic('srch')}</button>
-    <button class="ic" data-a="sair" aria-label="Sair">${ic('out')}</button></div>`;
+    <button class="rb" data-a="busca" aria-label="Buscar">${ic('srch')}</button>
+    <button class="rb" data-a="sair" aria-label="Sair">${ic('out')}</button></div>`;
 }
 
 function vHoje() {
@@ -196,13 +201,15 @@ function vHoje() {
   for (let i = 0; i < 7; i++) {
     const d = new Date(seg); d.setDate(seg.getDate() + i); const s = ds(d);
     const ev = doDia(s).length > 0;
-    wk += `<button class="${s === S.dia ? 'on' : ''} ${s === hoje() ? 'td' : ''} ${ev ? 'ev' : ''}" data-a="dia" data-d="${s}">${SEMC[d.getDay()]}<b>${d.getDate()}</b><s></s></button>`;
+    wk += `<button class="${s === S.dia ? 'on' : ''} ${s === hoje() ? 'td' : ''} ${ev ? 'ev' : ''}" data-a="dia" data-d="${s}"><span>${SEMC[d.getDay()]}</span><b>${d.getDate()}</b><s></s></button>`;
   }
-  const r = rel(S.dia);
+  const qt = doDia(S.dia).length, r = rel(S.dia);
+  const sub = qt ? `${qt} ${qt > 1 ? 'compromissos' : 'compromisso'} ${r === 'Hoje' ? 'hoje' : r === 'Amanhã' ? 'amanhã' : 'neste dia'}` : (r === 'Hoje' ? 'Agenda livre hoje' : 'Agenda livre neste dia');
   return `<div class="px">${topo()}
     <p class="hs">${saud()},</p><h1 class="hi">${esc(S.nome)}!</h1>
-    <div class="dt">${r && r !== 'Hoje' ? r + ' · ' : ''}${longo(S.dia)}${S.dia !== hoje() ? ` · <button data-a="dia" data-d="${hoje()}" style="color:var(--wine2)">voltar para hoje</button>` : ''}</div>
-    <div class="week">${wk}</div><div class="hair"></div></div>
+    <p class="sub">${sub}</p>
+    <div class="dl"><b>${longo(S.dia).replace(/^./, c => c.toUpperCase())}</b>${S.dia !== hoje() ? `<button data-a="dia" data-d="${hoje()}">Voltar para hoje</button>` : ''}</div>
+    <div class="week">${wk}</div></div>
     <div class="scroll">${listaDia(S.dia)}</div>`;
 }
 
@@ -214,15 +221,14 @@ function vCal() {
     const d = new Date(start); d.setDate(start.getDate() + i); const s = ds(d);
     if (i >= 35 && d.getMonth() !== m - 1) break;
     const l = doDia(s);
-    g += `<button class="d ${d.getMonth() !== m - 1 ? 'x' : ''} ${s === hoje() ? 't' : ''} ${s === S.dia ? 'sel' : ''}" data-a="cdia" data-d="${s}"><span>${d.getDate()}</span>
-      ${l.slice(0, 2).map(x => `<em class="${x.oc ? 'o' : x.c.tipo === 'pessoal' ? 's' : ''}">${hm(x.c.hora)} ${x.oc ? 'Ocupado' : esc(x.c.com_quem)}</em>`).join('')}${l.length > 2 ? `<small>+${l.length - 2}</small>` : ''}</button>`;
+    const temR = l.some(x => !x.oc && x.c.tipo === 'reuniao'), temP = l.some(x => x.oc || x.c.tipo === 'pessoal');
+    g += `<button class="d ${d.getMonth() !== m - 1 ? 'x' : ''} ${s === hoje() ? 't' : ''} ${s === S.dia ? 'sel' : ''}" data-a="cdia" data-d="${s}"><b>${d.getDate()}</b><span class="dots">${temR ? '<i></i>' : ''}${temP ? '<i class="p"></i>' : ''}</span></button>`;
   }
-  return `<div class="px">${topo()}
-    <div class="mh"><b>${MES[m - 1][0].toUpperCase() + MES[m - 1].slice(1)} ${y}</b><div>
-      <button class="ic" data-a="mes" data-n="-1" aria-label="Mês anterior">${ic('left')}</button>
-      <button class="ic" data-a="mes" data-n="1" aria-label="Próximo mês">${ic('chev')}</button></div></div></div>
-    <div class="scroll" style="padding-inline:12px"><div class="cal">${g}</div>
-    <div style="padding:16px 8px 0"><div class="k" style="color:var(--mut);margin-bottom:4px">${diaTxt(S.dia)}</div>${listaDia(S.dia)}</div></div>`;
+  return `<div class="px">${topo()}</div>
+    <div class="scroll">
+    <div class="calc"><div class="mh"><button class="rb" data-a="mes" data-n="-1" aria-label="Mês anterior">${ic('left')}</button><b>${MES[m - 1][0].toUpperCase() + MES[m - 1].slice(1)} ${y}</b><button class="rb" data-a="mes" data-n="1" aria-label="Próximo mês">${ic('chev')}</button></div>
+    <div class="cal">${g}</div></div>
+    <div class="sec">${diaTxt(S.dia)}</div>${listaDia(S.dia)}</div>`;
 }
 
 function achados() {
@@ -343,8 +349,8 @@ function fechar() { $layer.innerHTML = ''; document.body.style.overflow = ''; F 
 function vDet(id, dia) {
   const c = S.itens.find(x => x.id === id); if (!c) return;
   const feito = !!S.occ.get(id + '|' + dia)?.feito, p = c.tipo === 'pessoal';
-  abrir(`<div class="dh"><div class="k ${p ? 'p' : ''}">${p ? 'Pessoal' : 'Reunião'}</div><h2>${esc(c.com_quem)}</h2>
-    <div class="w">${diaTxt(dia)} · ${hm(c.hora)} – ${fimH(c.hora, c.duracao_min)}</div>
+  abrir(`<div class="dh"><span class="pillt">${hm(c.hora)} – ${fimH(c.hora, c.duracao_min)}</span><h2>${esc(c.com_quem)}</h2>
+    <div class="w">${p ? 'Pessoal' : 'Reunião'} · ${diaTxt(dia)}</div>
     ${c.criado_por === 'recepcao' ? `<div class="by"><i></i>Marcado pela recepção</div>` : ''}</div>
     <div class="grp">
       ${c.onde ? `<div><span>Onde</span><b>${ONDE[c.onde]}</b></div>` : ''}
