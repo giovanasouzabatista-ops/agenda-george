@@ -1,0 +1,569 @@
+const { createClient } = window.supabase;
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+const $app = document.getElementById('app');
+const $layer = document.getElementById('layer');
+const $toast = document.getElementById('toast');
+
+/* ---------------- utilidades ---------------- */
+const MES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const MESC = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const SEM = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const SEMC = ['dom','seg','ter','qua','qui','sex','sáb'];
+const REP = { nao: 'Não repete', dia: 'Todo dia', semana: 'Toda semana', mes: 'Todo mês' };
+const ONDE = { escritorio: 'No escritório', fora: 'Fora', online: 'Online' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = (id, cls = '') => `<svg class="i ${cls}"><use href="#${id}"/></svg>`;
+const pad = n => String(n).padStart(2, '0');
+const ds = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const add = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ds(d); };
+const hoje = () => ds(new Date());
+const hm = t => (t || '').slice(0, 5);
+const min = t => { const [h, m] = hm(t).split(':').map(Number); return h * 60 + m; };
+const fimH = (t, dur) => { const x = min(t) + (dur || 60); return `${pad(Math.floor(x / 60) % 24)}:${pad(x % 60)}`; };
+const longo = s => { const d = pd(s); return `${SEM[d.getDay()]}, ${d.getDate()} de ${MES[d.getMonth()]}`; };
+const rel = s => s === hoje() ? 'Hoje' : s === add(hoje(), 1) ? 'Amanhã' : s === add(hoje(), -1) ? 'Ontem' : null;
+const diaTxt = s => { const r = rel(s); const d = pd(s); return r ? `${r}, ${d.getDate()} de ${MESC[d.getMonth()]}` : `${SEMC[d.getDay()]}, ${d.getDate()} de ${MESC[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ' de ' + d.getFullYear() : ''}`; };
+const saud = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
+const isDesk = () => window.innerWidth >= 900;
+const waLink = n => { let d = String(n).replace(/\D/g, ''); if (d.length <= 11) d = '55' + d; return `https://wa.me/${d}`; };
+function toast(t) { $toast.textContent = t; $toast.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $toast.classList.remove('on'), 2200); }
+
+/* ---------------- estado ---------------- */
+const S = {
+  user: null, papel: null, nome: '',
+  itens: [], occ: new Map(), busy: [],
+  tab: 'hoje', dia: hoje(), mes: hoje().slice(0, 7),
+  dview: 'semana', anc: hoje(), q: '', busca: false,
+  login: { modo: 'entrar', msg: '', err: false },
+};
+const george = () => S.papel === 'george';
+
+/* ---------------- dados ---------------- */
+async function carregar() {
+  const [a, b, c] = await Promise.all([
+    sb.from('compromissos').select('*'),
+    sb.from('ocorrencias').select('*'),
+    george() ? Promise.resolve({ data: [] }) : sb.rpc('ocupados'),
+  ]);
+  if (a.error) { toast('Erro ao carregar'); return; }
+  S.itens = a.data || [];
+  S.occ = new Map((b.data || []).map(o => [o.compromisso_id + '|' + o.dia, o]));
+  S.busy = (c.data || []).map(x => ({ ...x, tipo: 'pessoal', ocupado: true, com_quem: 'Ocupado' }));
+}
+
+function caiNoDia(c, dia) {
+  if (dia < c.data) return false;
+  if (c.repetir === 'nao' || !c.repetir) return dia === c.data;
+  if (c.repetir === 'dia') return true;
+  const a = pd(c.data), b = pd(dia);
+  if (c.repetir === 'semana') return a.getDay() === b.getDay();
+  if (c.repetir === 'mes') return a.getDate() === b.getDate();
+  return false;
+}
+
+function doDia(dia) {
+  const out = [];
+  for (const c of [...S.itens, ...S.busy]) {
+    if (!caiNoDia(c, dia)) continue;
+    const o = S.occ.get(c.id + '|' + dia);
+    if (o?.apagado) continue;
+    out.push({ c, dia, feito: !!o?.feito, oc: !!c.ocupado });
+  }
+  return out.sort((x, y) => min(x.c.hora) - min(y.c.hora));
+}
+
+function proximo() {
+  const n = new Date(), nm = n.getHours() * 60 + n.getMinutes();
+  for (let i = 0; i < 120; i++) {
+    const d = add(hoje(), i);
+    const l = doDia(d).filter(x => !x.oc && !x.feito && (i > 0 || min(x.c.hora) >= nm));
+    if (l.length) return l[0];
+  }
+  return null;
+}
+
+/* ---------------- login ---------------- */
+function vLogin() {
+  const L = S.login, novo = L.modo === 'novo';
+  $app.innerHTML = `<form class="login" id="flogin">
+    <img class="logo" src="logo.png" alt="George Contabilidade">
+    <h1>${novo ? 'Primeiro acesso' : 'Agenda George Marcelo'}</h1>
+    <p>${novo ? 'Crie sua senha. Depois confirme no seu e-mail.' : 'Entre com seu e-mail e senha.'}</p>
+    ${L.msg ? `<div class="msg ${L.err ? 'e' : ''}">${esc(L.msg)}</div>` : ''}
+    <div class="grp">
+      <label class="stack"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
+      <label class="stack"><span>Senha</span><input name="senha" type="password" minlength="6" autocomplete="${novo ? 'new-password' : 'current-password'}" required></label>
+    </div>
+    <button class="cta w" style="margin-top:12px">${novo ? 'Criar acesso' : 'Entrar'}</button>
+    <button type="button" class="link" data-a="lmodo">${novo ? 'Já tenho acesso' : 'Primeiro acesso'}</button>
+  </form>`;
+  document.getElementById('flogin').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target), email = f.get('email').trim().toLowerCase(), senha = f.get('senha');
+    const btn = e.target.querySelector('.cta'); btn.disabled = true;
+    if (novo) {
+      const { error } = await sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: location.origin + location.pathname } });
+      S.login = error ? { modo: 'novo', msg: traduz(error.message), err: true } : { modo: 'entrar', msg: 'Pronto! Abra seu e-mail e toque no link de confirmação. Depois entre aqui.', err: false };
+      vLogin();
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+      if (error) { S.login = { modo: 'entrar', msg: traduz(error.message), err: true }; vLogin(); }
+    }
+  };
+}
+function traduz(m) {
+  if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.';
+  if (/not confirmed/i.test(m)) return 'Falta confirmar o e-mail. Veja sua caixa de entrada.';
+  if (/already registered/i.test(m)) return 'Esse e-mail já tem acesso. Use “Entrar”.';
+  if (/at least/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.';
+  return m;
+}
+
+async function aposLogin(user) {
+  S.user = user;
+  const { data } = await sb.from('papeis').select('papel,nome').eq('email', user.email.toLowerCase()).maybeSingle();
+  if (!data) {
+    $app.innerHTML = `<div class="login"><img class="logo" src="logo.png" alt=""><h1>Acesso não liberado</h1><p>O e-mail ${esc(user.email)} ainda não tem permissão nesta agenda.</p><button class="ghost" data-a="sair">Sair</button></div>`;
+    return;
+  }
+  S.papel = data.papel; S.nome = data.nome || (george() ? 'George' : 'Zélia');
+  await carregar(); render();
+}
+
+/* ---------------- render ---------------- */
+function render() {
+  if (!S.papel) return;
+  isDesk() ? vDesk() : vMob();
+}
+
+function linha(x, dia) {
+  const c = x.c, n = new Date(), nm = n.getHours() * 60 + n.getMinutes();
+  const agora = dia === hoje() && !x.feito && nm >= min(c.hora) && nm < min(c.hora) + (c.duracao_min || 60);
+  const p = c.tipo === 'pessoal';
+  const meta = x.oc ? `${hm(c.hora)} – ${fimH(c.hora, c.duracao_min)}` : [
+    agora ? '<span style="color:var(--wine2)">Agora</span>' : '',
+    c.onde ? esc(ONDE[c.onde]) : '',
+    c.repetir && c.repetir !== 'nao' ? `${ic('rep')}${REP[c.repetir]}` : '',
+    c.criado_por === 'recepcao' && george() ? 'pela recepção' : '',
+  ].filter(Boolean).join('<span class="dotsep"></span>');
+  return `<button class="row ${p ? 'p' : ''} ${x.oc ? 'o' : ''} ${x.feito ? 'done' : ''} ${agora ? 'now' : ''}" ${x.oc ? '' : `data-a="det" data-id="${c.id}" data-d="${dia}"`}>
+    <div class="t">${hm(c.hora)}</div><div class="rail"><i></i></div>
+    <div class="b"><div class="bi"><div class="k ${p ? 'p' : ''}">${x.oc ? 'Ocupado' : p ? 'Pessoal' : 'Reunião'}</div>
+    <h3>${x.oc ? 'Compromisso pessoal' : esc(c.com_quem)}</h3><div class="mm">${meta}</div></div>
+    ${x.oc ? '' : `<div class="ra">${c.whatsapp && !x.feito ? `<a class="qa" href="${waLink(c.whatsapp)}" target="_blank" rel="noopener" data-stop>${ic('wa')}</a>` : ''}${ic('chev', 'chev')}</div>`}</div></button>`;
+}
+
+function listaDia(dia) {
+  const l = doDia(dia);
+  if (!l.length) {
+    const nx = proximo();
+    return `<div class="empty"><div class="g">${ic('calok')}</div><h2>Sem compromissos</h2><p>${dia === hoje() ? 'Nada marcado para hoje.' : 'Nada marcado neste dia.'}</p>
+    ${nx && nx.dia !== dia ? `<button class="nx" data-a="det" data-id="${nx.c.id}" data-d="${nx.dia}"><span>Próximo · ${diaTxt(nx.dia)} às ${hm(nx.c.hora)}</span><h3>${esc(nx.c.com_quem)}</h3></button>` : ''}</div>`;
+  }
+  const meus = l.filter(x => !x.oc), feitos = meus.filter(x => x.feito).length;
+  return `<div class="lh"><span>${l.length} ${l.length > 1 ? 'compromissos' : 'compromisso'}</span><span>${feitos ? `${feitos} feito${feitos > 1 ? 's' : ''}` : ''}</span></div>
+  ${meus.length ? `<div class="bar1"><i style="width:${Math.round(feitos / meus.length * 100)}%"></i></div>` : ''}
+  ${l.map(x => linha(x, dia)).join('')}`;
+}
+
+/* ----- celular ----- */
+function vMob() {
+  const sc = document.querySelector('.scroll')?.scrollTop || 0;
+  let corpo;
+  if (S.busca) corpo = vBusca();
+  else if (S.tab === 'hoje') corpo = vHoje();
+  else corpo = vCal();
+  $app.innerHTML = `<div class="m">${corpo}
+    ${S.busca ? '' : `<div class="fab"><button class="cta" data-a="novo">${ic('plus')}Novo compromisso</button></div>
+    <nav class="tab"><button class="${S.tab === 'hoje' ? 'on' : ''}" data-a="tab" data-t="hoje">${ic('today')}Hoje</button><button class="${S.tab === 'cal' ? 'on' : ''}" data-a="tab" data-t="cal">${ic('cal')}Calendário</button></nav>`}</div>`;
+  const s = document.querySelector('.scroll'); if (s && render.keep) s.scrollTop = sc;
+  render.keep = false;
+  if (S.busca) { const i = document.getElementById('q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+
+function topo() {
+  return `<div class="top"><img class="logo" src="logo.png" alt="George Contabilidade">
+    <button class="ic" data-a="busca" aria-label="Buscar">${ic('srch')}</button>
+    <button class="ic" data-a="sair" aria-label="Sair">${ic('out')}</button></div>`;
+}
+
+function vHoje() {
+  const d0 = pd(S.dia), seg = new Date(d0); seg.setDate(d0.getDate() - ((d0.getDay() + 6) % 7));
+  let wk = '';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(seg); d.setDate(seg.getDate() + i); const s = ds(d);
+    const ev = doDia(s).length > 0;
+    wk += `<button class="${s === S.dia ? 'on' : ''} ${s === hoje() ? 'td' : ''} ${ev ? 'ev' : ''}" data-a="dia" data-d="${s}">${SEMC[d.getDay()]}<b>${d.getDate()}</b><s></s></button>`;
+  }
+  const r = rel(S.dia);
+  return `<div class="px">${topo()}
+    <p class="hs">${saud()},</p><h1 class="hi">${esc(S.nome)}!</h1>
+    <div class="dt">${r && r !== 'Hoje' ? r + ' · ' : ''}${longo(S.dia)}${S.dia !== hoje() ? ` · <button data-a="dia" data-d="${hoje()}" style="color:var(--wine2)">voltar para hoje</button>` : ''}</div>
+    <div class="week">${wk}</div><div class="hair"></div></div>
+    <div class="scroll">${listaDia(S.dia)}</div>`;
+}
+
+function vCal() {
+  const [y, m] = S.mes.split('-').map(Number);
+  const first = new Date(y, m - 1, 1), start = new Date(first); start.setDate(1 - first.getDay());
+  let g = SEMC.map(s => `<div class="w">${s}</div>`).join('');
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i); const s = ds(d);
+    if (i >= 35 && d.getMonth() !== m - 1) break;
+    const l = doDia(s);
+    g += `<button class="d ${d.getMonth() !== m - 1 ? 'x' : ''} ${s === hoje() ? 't' : ''} ${s === S.dia ? 'sel' : ''}" data-a="cdia" data-d="${s}"><span>${d.getDate()}</span>
+      ${l.slice(0, 2).map(x => `<em class="${x.oc ? 'o' : x.c.tipo === 'pessoal' ? 's' : ''}">${hm(x.c.hora)} ${x.oc ? 'Ocupado' : esc(x.c.com_quem)}</em>`).join('')}${l.length > 2 ? `<small>+${l.length - 2}</small>` : ''}</button>`;
+  }
+  return `<div class="px">${topo()}
+    <div class="mh"><b>${MES[m - 1][0].toUpperCase() + MES[m - 1].slice(1)} ${y}</b><div>
+      <button class="ic" data-a="mes" data-n="-1" aria-label="Mês anterior">${ic('left')}</button>
+      <button class="ic" data-a="mes" data-n="1" aria-label="Próximo mês">${ic('chev')}</button></div></div></div>
+    <div class="scroll" style="padding-inline:12px"><div class="cal">${g}</div>
+    <div style="padding:16px 8px 0"><div class="k" style="color:var(--mut);margin-bottom:4px">${diaTxt(S.dia)}</div>${listaDia(S.dia)}</div></div>`;
+}
+
+function achados() {
+  const q = S.q.trim().toLowerCase(); if (!q) return [];
+  const out = [];
+  for (const c of S.itens) {
+    if (!(c.com_quem + ' ' + (c.observacao || '')).toLowerCase().includes(q)) continue;
+    let dia = c.data;
+    if (c.repetir !== 'nao') { for (let i = 0; i < 400; i++) { const d = add(hoje(), i); if (caiNoDia(c, d) && !S.occ.get(c.id + '|' + d)?.apagado) { dia = d; break; } } }
+    out.push({ c, dia, feito: !!S.occ.get(c.id + '|' + dia)?.feito });
+  }
+  const h = hoje();
+  return out.sort((a, b) => (a.dia < h) - (b.dia < h) || (a.dia < h ? (b.dia + b.c.hora).localeCompare(a.dia + a.c.hora) : (a.dia + a.c.hora).localeCompare(b.dia + b.c.hora)));
+}
+function resBusca() {
+  const r = achados();
+  if (!S.q.trim()) return `<p class="gl" style="text-align:center;margin-top:30px">Digite o nome de um cliente ou pessoa.</p>`;
+  if (!r.length) return `<p class="gl" style="text-align:center;margin-top:30px">Nada encontrado.</p>`;
+  return r.map(x => `<button class="row ${x.c.tipo === 'pessoal' ? 'p' : ''} ${x.feito ? 'done' : ''}" data-a="det" data-id="${x.c.id}" data-d="${x.dia}">
+    <div class="t">${hm(x.c.hora)}</div><div class="rail"><i></i></div><div class="b"><div class="bi"><div class="k ${x.c.tipo === 'pessoal' ? 'p' : ''}">${diaTxt(x.dia)}</div><h3>${esc(x.c.com_quem)}</h3>
+    ${x.c.observacao ? `<div class="mm">${esc(x.c.observacao.slice(0, 60))}</div>` : ''}</div><div class="ra">${ic('chev', 'chev')}</div></div></button>`).join('');
+}
+function vBusca() {
+  return `<div class="px"><div class="nb" style="grid-template-columns:1fr auto"><div class="srch" style="margin:0">${ic('srch')}<input id="q" placeholder="Buscar compromisso" value="${esc(S.q)}" autocomplete="off"></div>
+    <button class="x" data-a="fbusca" style="color:var(--ink2)">Fechar</button></div></div>
+    <div class="scroll" id="res">${resBusca()}</div>`;
+}
+
+/* ----- computador ----- */
+function vDesk() {
+  const a = pd(S.anc);
+  let tit, corpo;
+  if (S.dview === 'semana') {
+    const seg = new Date(a); seg.setDate(a.getDate() - ((a.getDay() + 6) % 7));
+    const fim = new Date(seg); fim.setDate(seg.getDate() + 5);
+    tit = seg.getMonth() === fim.getMonth() ? `${seg.getDate()} – ${fim.getDate()} de ${MES[fim.getMonth()]}` : `${seg.getDate()} ${MESC[seg.getMonth()]} – ${fim.getDate()} ${MESC[fim.getMonth()]}`;
+    corpo = vSemana(seg);
+  } else {
+    tit = `${MES[a.getMonth()][0].toUpperCase() + MES[a.getMonth()].slice(1)} ${a.getFullYear()}`;
+    corpo = vMesD(a);
+  }
+  const q = S.q.trim();
+  $app.innerHTML = `<div class="d">${vSide()}<div class="main">
+    <div class="bar">
+      <button class="pill" data-a="dhoje">Hoje</button>
+      <button class="ic" data-a="dnav" data-n="-1" aria-label="Anterior">${ic('left')}</button>
+      <button class="ic" data-a="dnav" data-n="1" aria-label="Próximo">${ic('chev')}</button>
+      <h2>${tit}</h2>
+      <label class="pill dsrch">${ic('srch')}<input id="q" placeholder="Buscar" value="${esc(S.q)}" autocomplete="off"></label>
+      <div class="seg"><button class="${S.dview === 'semana' ? 'on' : ''}" data-a="dview" data-v="semana">Semana</button><button class="${S.dview === 'mes' ? 'on' : ''}" data-a="dview" data-v="mes">Mês</button></div>
+    </div>
+    ${q ? `<div class="scroll" id="res" style="max-width:640px;width:100%;margin:0 auto;padding-bottom:40px">${resBusca()}</div>` : corpo}
+  </div></div>`;
+  const w = document.querySelector('.wkv');
+  if (w) { w.scrollTop = render.wtop ?? 7 * 48 - 10; w.onscroll = () => { render.wtop = w.scrollTop; }; }
+  if (render.focoQ) { const i = document.getElementById('q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); render.focoQ = false; }
+}
+
+function vSide() {
+  const a = pd(S.anc), y = a.getFullYear(), m = a.getMonth();
+  const first = new Date(y, m, 1), st = new Date(first); st.setDate(1 - first.getDay());
+  let g = SEMC.map(s => `<span>${s[0].toUpperCase()}</span>`).join('');
+  for (let i = 0; i < 42; i++) { const d = new Date(st); d.setDate(st.getDate() + i); const s = ds(d); g += `<button class="${d.getMonth() !== m ? 'x' : ''} ${s === hoje() ? 'td' : ''} ${s === S.anc ? 'sel' : ''}" data-a="danc" data-d="${s}">${d.getDate()}</button>`; }
+  const l = doDia(hoje());
+  return `<aside class="side"><img class="logo" src="logo.png" alt="George Contabilidade">
+    <div class="who">${saud()},<b>${esc(S.nome)}!</b></div>
+    <button class="cta" data-a="novo">${ic('plus')}Novo compromisso</button>
+    <div class="mini"><div class="h">${MES[m][0].toUpperCase() + MES[m].slice(1)} ${y}<div><button class="ic" data-a="dmes" data-n="-1">${ic('left')}</button><button class="ic" data-a="dmes" data-n="1">${ic('chev')}</button></div></div><div class="g">${g}</div></div>
+    <div><div class="k" style="color:var(--mut);margin-bottom:6px">Hoje</div><div class="tl">${l.length ? l.map(x => `<div class="${x.oc ? 'o' : x.c.tipo === 'pessoal' ? 'p' : ''}"><span>${hm(x.c.hora)}</span><b>${x.oc ? 'Ocupado' : esc(x.c.com_quem)}</b></div>`).join('') : '<div><span></span><b style="color:var(--mut)">Sem compromissos</b></div>'}</div></div>
+    <div class="legend"><span><i></i>Reunião</span>${george() ? '<span><i class="s"></i>Pessoal</span>' : '<span><i class="o"></i>Ocupado (pessoal do George)</span>'}</div>
+    <button class="out" data-a="sair">${ic('out')}Sair</button></aside>`;
+}
+
+function vSemana(seg) {
+  const H0 = 0, H1 = 24, PX = 48;
+  let hd = '<div class="hd" style="left:0"></div>', cols = '';
+  let hrs = '';
+  for (let h = H0; h < H1; h++) hrs += `<div>${pad(h)}:00</div>`;
+  for (let i = 0; i < 6; i++) {
+    const d = new Date(seg); d.setDate(seg.getDate() + i); const s = ds(d);
+    let col = '';
+    for (let h = H0; h < H1; h++) col += `<div class="l" data-a="slot" data-d="${s}" data-h="${pad(h)}:00"></div>`;
+    for (const x of doDia(s)) {
+      const c = x.c, top = 52 + (min(c.hora) / 60 - H0) * PX, ht = Math.max(22, (c.duracao_min || 60) / 60 * PX - 3);
+      col += `<button class="evt ${x.oc ? 'o' : c.tipo === 'pessoal' ? 'p' : ''} ${x.feito ? 'done' : ''}" style="top:${top}px;height:${ht}px" ${x.oc ? '' : `data-a="det" data-id="${c.id}" data-d="${s}"`}>
+        <b>${x.oc ? 'Ocupado' : esc(c.com_quem)}</b><span>${hm(c.hora)} – ${fimH(c.hora, c.duracao_min)}</span></button>`;
+    }
+    cols += `<div class="c"><div class="hd ${s === hoje() ? 'td' : ''}">${SEMC[d.getDay()]}<b>${d.getDate()}</b></div>${col}</div>`;
+  }
+  const n = new Date(), nowTop = 52 + (n.getHours() + n.getMinutes() / 60 - H0) * PX;
+  const inWeek = hoje() >= ds(seg) && hoje() <= add(ds(seg), 5);
+  return `<div class="wkv"><div class="hrs"><div class="hd"></div>${hrs}</div>${cols}${inWeek ? `<div class="nowl" style="top:${nowTop}px"></div>` : ''}</div>`;
+}
+
+function vMesD(a) {
+  const y = a.getFullYear(), m = a.getMonth();
+  const first = new Date(y, m, 1), st = new Date(first); st.setDate(1 - first.getDay());
+  let g = SEM.map(s => `<div class="w">${s[0].toUpperCase() + s.slice(1, 3)}</div>`).join('');
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(st); d.setDate(st.getDate() + i); const s = ds(d);
+    if (i >= 35 && d.getMonth() !== m) break;
+    const l = doDia(s);
+    g += `<div class="dd ${d.getMonth() !== m ? 'x' : ''} ${s === hoje() ? 't' : ''}" data-a="slot" data-d="${s}" data-h="09:00"><span>${d.getDate()}</span>
+      ${l.slice(0, 3).map(x => `<em class="${x.oc ? 'o' : x.c.tipo === 'pessoal' ? 'p' : ''}" ${x.oc ? '' : `data-a="det" data-id="${x.c.id}" data-d="${s}"`}><i>${hm(x.c.hora)}</i>${x.oc ? 'Ocupado' : esc(x.c.com_quem)}</em>`).join('')}
+      ${l.length > 3 ? `<small>+${l.length - 3} mais</small>` : ''}</div>`;
+  }
+  return `<div class="mg">${g}</div>`;
+}
+
+/* ---------------- folhas ---------------- */
+function abrir(html, cls = '') {
+  $layer.innerHTML = `<div class="dim" data-a="fechar"></div><div class="sheet ${cls}" role="dialog"><div class="gb"></div>${html}</div>`;
+  document.body.style.overflow = 'hidden';
+}
+function fechar() { $layer.innerHTML = ''; document.body.style.overflow = ''; F = null; }
+
+/* detalhe */
+function vDet(id, dia) {
+  const c = S.itens.find(x => x.id === id); if (!c) return;
+  const feito = !!S.occ.get(id + '|' + dia)?.feito, p = c.tipo === 'pessoal';
+  abrir(`<div class="dh"><div class="k ${p ? 'p' : ''}">${p ? 'Pessoal' : 'Reunião'}</div><h2>${esc(c.com_quem)}</h2>
+    <div class="w">${diaTxt(dia)} · ${hm(c.hora)} – ${fimH(c.hora, c.duracao_min)}</div>
+    ${c.criado_por === 'recepcao' ? `<div class="by"><i></i>Marcado pela recepção</div>` : ''}</div>
+    <div class="grp">
+      ${c.onde ? `<div><span>Onde</span><b>${ONDE[c.onde]}</b></div>` : ''}
+      <div><span>Repetir</span><b>${REP[c.repetir || 'nao']}</b></div>
+      <div><span>Alarme</span><b>${ic('bell')}30 min antes</b></div>
+      ${c.observacao ? `<div class="stack" style="padding:10px 14px"><span>Observação</span><div style="white-space:pre-wrap">${esc(c.observacao)}</div></div>` : ''}
+    </div>
+    <div class="grp act">
+      <button data-a="feito" data-id="${id}" data-d="${dia}"><b>${feito ? 'Desmarcar como feito' : 'Marcar como feito'}</b>${ic('check')}</button>
+      ${c.whatsapp ? `<a class="wa" href="${waLink(c.whatsapp)}" target="_blank" rel="noopener"><b>WhatsApp</b>${ic('wa')}</a>` : ''}
+      ${c.link ? `<a href="${esc(c.link.startsWith('http') ? c.link : 'https://' + c.link)}" target="_blank" rel="noopener"><b>Abrir link da reunião</b>${ic('chev', 'chev')}</a>` : ''}
+      <button data-a="editar" data-id="${id}" data-d="${dia}"><b>Editar ou remarcar</b>${ic('chev', 'chev')}</button>
+    </div>
+    <div class="grp act"><button class="del" data-a="apagar" data-id="${id}" data-d="${dia}">Apagar compromisso</button></div>`);
+}
+
+/* formulário */
+let F = null;
+function novo(pre = {}) {
+  F = { id: null, tipo: george() ? 'reuniao' : 'reuniao', com_quem: '', data: pre.data || S.dia || hoje(), hora: pre.hora || proxHora(), duracao_min: 60, repetir: 'nao', onde: 'escritorio', link: '', whatsapp: '', observacao: '', qual: pre.data && pre.data !== hoje() ? 'outro' : 'hoje' };
+  if (F.data === hoje()) F.qual = 'hoje'; else if (F.data === add(hoje(), 1)) F.qual = 'amanha'; else F.qual = 'outro';
+  vForm();
+}
+function proxHora() { const n = new Date(); let m = n.getHours() * 60 + n.getMinutes(); m = Math.ceil((m + 1) / 15) * 15; if (m >= 24 * 60) m = 9 * 60; return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; }
+function editar(id) {
+  const c = S.itens.find(x => x.id === id); if (!c) return;
+  F = { ...c, hora: hm(c.hora), link: c.link || '', whatsapp: c.whatsapp || '', observacao: c.observacao || '', onde: c.onde || 'escritorio' };
+  F.qual = F.data === hoje() ? 'hoje' : F.data === add(hoje(), 1) ? 'amanha' : 'outro';
+  vForm();
+}
+function vForm() {
+  const f = F, p = f.tipo === 'pessoal';
+  abrir(`<div class="nb"><button class="x" data-a="fechar">Cancelar</button><b>${f.id ? 'Editar' : 'Novo compromisso'}</b><button class="ok" data-a="salvar">Salvar</button></div>
+    ${george() ? `<div class="seg"><button class="${!p ? 'on' : ''}" data-a="ftipo" data-v="reuniao"><i></i>Reunião</button><button class="${p ? 'on' : ''}" data-a="ftipo" data-v="pessoal"><i class="s"></i>Pessoal</button></div>` : ''}
+    <div class="grp"><label class="stack ${f.erro ? 'err' : ''}"><span>${p ? 'O quê / com quem' : 'Com quem'} *</span><input id="fq" value="${esc(f.com_quem)}" placeholder="${p ? 'Ex.: Terapia da Ana' : 'Ex.: Padaria Pão Nosso'}" autocomplete="off"></label></div>
+    <div class="seg s3">${[['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['outro', 'Outro dia']].map(([k, t]) => `<button class="${f.qual === k ? 'on' : ''}" data-a="fqual" data-v="${k}">${t}</button>`).join('')}</div>
+    <div class="grp">
+      <button data-a="fdata"><span>Dia</span><b>${diaTxt(f.data)}${ic('chev', 'chev')}</b></button>
+      <button data-a="fhora"><span>Horário</span><b class="big">${f.hora}${ic('chev', 'chev')}</b></button>
+      <button data-a="frep"><span>Repetir</span><b>${REP[f.repetir]}${ic('chev', 'chev')}</b></button>
+    </div>
+    <p class="gl">Opcional</p>
+    <div class="seg s3">${Object.entries({ escritorio: 'Escritório', fora: 'Fora', online: 'Online' }).map(([k, t]) => `<button class="${f.onde === k ? 'on' : ''}" data-a="fonde" data-v="${k}">${t}</button>`).join('')}</div>
+    <div class="grp">
+      ${f.onde === 'online' ? `<label class="stack"><span>Link da reunião</span><input id="fl" value="${esc(f.link)}" placeholder="meet.google.com/…" inputmode="url" autocomplete="off"></label>` : ''}
+      <label class="stack"><span>WhatsApp</span><input id="fw" value="${esc(f.whatsapp)}" placeholder="(00) 00000-0000" inputmode="tel" autocomplete="off"></label>
+      <label class="stack"><span>Observação</span><textarea id="fo" rows="2" placeholder="Ex.: levar balanço de 2026">${esc(f.observacao)}</textarea></label>
+    </div>
+    <div class="foot">${ic('bell')}O alarme toca 30 min antes.</div>`, 'form');
+}
+function lerForm() {
+  if (!F) return;
+  const g = id => document.getElementById(id);
+  if (g('fq')) F.com_quem = g('fq').value;
+  if (g('fl')) F.link = g('fl').value;
+  if (g('fw')) F.whatsapp = g('fw').value;
+  if (g('fo')) F.observacao = g('fo').value;
+}
+
+/* rodas */
+function roda(vals, sel, key) {
+  return `<div class="wh" data-k="${key}">${vals.map(([v, t]) => `<div data-v="${v}" class="${v === sel ? 'c' : ''}">${t}</div>`).join('')}</div>`;
+}
+function ligarRodas(onChange) {
+  document.querySelectorAll('.wh').forEach(w => {
+    const items = [...w.children];
+    const i0 = Math.max(0, items.findIndex(x => x.classList.contains('c')));
+    w.scrollTop = i0 * 36;
+    let t;
+    w.addEventListener('scroll', () => {
+      const i = Math.min(items.length - 1, Math.max(0, Math.round(w.scrollTop / 36)));
+      items.forEach((x, j) => x.classList.toggle('c', j === i));
+      clearTimeout(t); t = setTimeout(() => onChange(w.dataset.k, items[i].dataset.v), 120);
+    });
+    items.forEach((x, j) => x.addEventListener('click', () => w.scrollTo({ top: j * 36, behavior: 'smooth' })));
+  });
+}
+function vHora() {
+  lerForm();
+  const [h, m] = F.hora.split(':');
+  const H = Array.from({ length: 24 }, (_, i) => [pad(i), pad(i)]);
+  const M = ['00', '15', '30', '45'].map(x => [x, x]);
+  const mm = M.some(x => x[0] === m) ? m : '00';
+  const tmp = { h, m: mm };
+  abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Horário</b><button class="ok" data-a="okhora">OK</button></div>
+    <div class="whs"><div class="band"></div>${roda(H, h, 'h')}<div class="colon">:</div>${roda(M, mm, 'm')}</div>
+    <p class="wcap">Role para escolher</p>
+    <div class="grp" style="margin-top:12px"><button data-a="fdur"><span>Duração</span><b>${durTxt(F.duracao_min)}${ic('chev', 'chev')}</b></button></div>`, 'form');
+  vHora.tmp = tmp;
+  ligarRodas((k, v) => { tmp[k] = v; });
+}
+const durTxt = d => d < 60 ? `${d} min` : d % 60 ? `${Math.floor(d / 60)}h${pad(d % 60)}` : `${d / 60} h`;
+function vData() {
+  lerForm();
+  const d = pd(F.data), y0 = new Date().getFullYear();
+  const tmp = { d: d.getDate(), m: d.getMonth(), y: d.getFullYear() };
+  const D = Array.from({ length: 31 }, (_, i) => [String(i + 1), String(i + 1)]);
+  const M = MES.map((t, i) => [String(i), t]);
+  const Y = Array.from({ length: 4 }, (_, i) => [String(y0 + i), String(y0 + i)]);
+  abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Dia</b><button class="ok" data-a="okdata">OK</button></div>
+    <div class="whs"><div class="band"></div>${roda(D, String(tmp.d), 'd')}<div style="flex:2;display:flex">${roda(M, String(tmp.m), 'm')}</div>${roda(Y, String(tmp.y), 'y')}</div>
+    <p class="wcap" id="wcap">${longo(F.data)}</p>`, 'form');
+  vData.tmp = tmp;
+  const cap = () => { const dd = Math.min(tmp.d, new Date(tmp.y, +tmp.m + 1, 0).getDate()); document.getElementById('wcap').textContent = longo(ds(new Date(tmp.y, tmp.m, dd))); };
+  ligarRodas((k, v) => { tmp[k] = +v; cap(); });
+}
+function vOpts(titulo, opts, atual, acao) {
+  lerForm();
+  abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>${titulo}</b><span></span></div>
+    <div class="opts">${opts.map(([v, t]) => `<button class="${String(v) === String(atual) ? 'on' : ''}" data-a="${acao}" data-v="${v}">${t}${String(v) === String(atual) ? ic('check') : ''}</button>`).join('')}</div>`, 'form');
+}
+
+/* salvar */
+function conflitos(f) {
+  const ini = min(f.hora), fim = ini + (f.duracao_min || 60);
+  return doDia(f.data).filter(x => x.c.id !== f.id && min(x.c.hora) < fim && ini < min(x.c.hora) + (x.c.duracao_min || 60));
+}
+async function salvar(forcar = false) {
+  lerForm();
+  if (!F.com_quem.trim()) { F.erro = true; vForm(); document.getElementById('fq').focus(); return; }
+  if (!forcar) {
+    const cf = conflitos(F);
+    if (cf.length) {
+      const x = cf[0];
+      abrir(`<h3>Já tem algo nesse horário</h3><p>${diaTxt(F.data)}, às ${F.hora}:</p>
+        <div class="ex"><div class="t">${hm(x.c.hora)}</div><div><h4>${x.oc ? 'Ocupado' : esc(x.c.com_quem)}</h4><div class="mm">${hm(x.c.hora)} – ${fimH(x.c.hora, x.c.duracao_min)}</div></div></div>
+        <div class="bt"><button class="ghost" data-a="vform">Mudar horário</button><button class="cta" data-a="forcar">Marcar assim</button></div>`);
+      return;
+    }
+  }
+  const row = { tipo: george() ? F.tipo : 'reuniao', com_quem: F.com_quem.trim(), data: F.data, hora: F.hora, duracao_min: F.duracao_min, repetir: F.repetir, onde: F.onde || null, link: F.onde === 'online' ? (F.link.trim() || null) : null, whatsapp: F.whatsapp.trim() || null, observacao: F.observacao.trim() || null };
+  const r = F.id ? await sb.from('compromissos').update(row).eq('id', F.id) : await sb.from('compromissos').insert(row);
+  if (r.error) { toast('Não salvou. Tente de novo.'); console.error(r.error); return; }
+  const era = F.id; S.dia = F.data; S.anc = F.data; S.mes = F.data.slice(0, 7);
+  fechar(); await carregar(); render(); toast(era ? 'Alterado' : 'Marcado');
+}
+
+async function marcarOcc(id, dia, campos) {
+  const k = id + '|' + dia, o = S.occ.get(k) || { compromisso_id: id, dia, apagado: false, feito: false };
+  const n = { compromisso_id: id, dia, apagado: o.apagado, feito: o.feito, ...campos };
+  const { error } = await sb.from('ocorrencias').upsert(n);
+  if (error) { toast('Não salvou. Tente de novo.'); console.error(error); return false; }
+  S.occ.set(k, n); return true;
+}
+
+/* ---------------- cliques ---------------- */
+document.addEventListener('click', async e => {
+  if (e.target.closest('[data-stop]')) return;
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const a = el.dataset.a, d = el.dataset;
+  switch (a) {
+    case 'lmodo': S.login = { modo: S.login.modo === 'novo' ? 'entrar' : 'novo', msg: '' }; vLogin(); break;
+    case 'sair': fechar(); await sb.auth.signOut(); S.papel = null; S.login = { modo: 'entrar', msg: '' }; vLogin(); break;
+    case 'tab': S.tab = d.t; if (d.t === 'hoje') S.dia = hoje(); render(); break;
+    case 'dia': S.dia = d.d; render(); break;
+    case 'cdia': S.dia = d.d; render.keep = true; render(); break;
+    case 'mes': { const [y, m] = S.mes.split('-').map(Number); const x = new Date(y, m - 1 + +d.n, 1); S.mes = ds(x).slice(0, 7); render(); break; }
+    case 'busca': S.busca = true; S.q = ''; render(); break;
+    case 'fbusca': S.busca = false; S.q = ''; render(); break;
+    case 'det': e.stopPropagation(); vDet(d.id, d.d); break;
+    case 'fechar': fechar(); break;
+    case 'novo': novo(isDesk() ? { data: S.anc } : { data: S.dia }); break;
+    case 'slot': if (e.target.closest('[data-a="det"]')) return; novo({ data: d.d, hora: d.h }); break;
+    case 'editar': editar(d.id); break;
+    case 'feito': {
+      const f = !S.occ.get(d.id + '|' + d.d)?.feito;
+      if (await marcarOcc(d.id, d.d, { feito: f })) { fechar(); render(); toast(f ? 'Feito ✓' : 'Desmarcado'); }
+      break;
+    }
+    case 'apagar': {
+      const c = S.itens.find(x => x.id === d.id);
+      if (c.repetir !== 'nao') abrir(`<h3>Apagar compromisso</h3><p>${esc(c.com_quem)} se repete. O que você quer apagar?</p>
+        <div class="bt1"><button class="ghost" data-a="apg1" data-id="${d.id}" data-d="${d.d}">Só ${diaTxt(d.d).toLowerCase()}</button><button class="ghost" style="color:#e2564b" data-a="apgT" data-id="${d.id}">Todos</button><button class="ghost" data-a="fechar">Cancelar</button></div>`);
+      else abrir(`<h3>Apagar compromisso?</h3><p>${esc(c.com_quem)} · ${diaTxt(d.d)} às ${hm(c.hora)}</p>
+        <div class="bt"><button class="ghost" data-a="fechar">Cancelar</button><button class="cta" data-a="apgT" data-id="${d.id}">Apagar</button></div>`);
+      break;
+    }
+    case 'apg1': if (await marcarOcc(d.id, d.d, { apagado: true })) { fechar(); render(); toast('Apagado'); } break;
+    case 'apgT': { const { error } = await sb.from('compromissos').delete().eq('id', d.id); if (error) { toast('Não apagou. Tente de novo.'); break; } fechar(); await carregar(); render(); toast('Apagado'); break; }
+    /* formulário */
+    case 'vform': vForm(); break;
+    case 'ftipo': lerForm(); F.tipo = d.v; vForm(); break;
+    case 'fonde': lerForm(); F.onde = F.onde === d.v ? null : d.v; vForm(); break;
+    case 'fqual': lerForm(); F.qual = d.v; if (d.v === 'hoje') F.data = hoje(); else if (d.v === 'amanha') F.data = add(hoje(), 1); else { if (F.data <= add(hoje(), 1)) F.data = add(hoje(), 2); vData(); break; } vForm(); break;
+    case 'fdata': vData(); break;
+    case 'okdata': { const t = vData.tmp, dd = Math.min(t.d, new Date(t.y, t.m + 1, 0).getDate()); F.data = ds(new Date(t.y, t.m, dd)); F.qual = F.data === hoje() ? 'hoje' : F.data === add(hoje(), 1) ? 'amanha' : 'outro'; vForm(); break; }
+    case 'fhora': vHora(); break;
+    case 'okhora': F.hora = `${vHora.tmp.h}:${vHora.tmp.m}`; vForm(); break;
+    case 'fdur': vOpts('Duração', [15, 30, 45, 60, 90, 120, 180, 240].map(v => [v, durTxt(v)]), F.duracao_min, 'sdur'); break;
+    case 'sdur': F.duracao_min = +d.v; vHora(); break;
+    case 'frep': vOpts('Repetir', Object.entries(REP), F.repetir, 'srep'); break;
+    case 'srep': F.repetir = d.v; vForm(); break;
+    case 'salvar': salvar(); break;
+    case 'forcar': salvar(true); break;
+    /* computador */
+    case 'dhoje': S.anc = hoje(); render.wtop = null; render(); break;
+    case 'dnav': { const x = pd(S.anc); if (S.dview === 'semana') x.setDate(x.getDate() + 7 * d.n); else x.setMonth(x.getMonth() + +d.n, 1); S.anc = ds(x); render(); break; }
+    case 'dmes': { const x = pd(S.anc); x.setMonth(x.getMonth() + +d.n, 1); S.anc = ds(x); render(); break; }
+    case 'danc': S.anc = d.d; render(); break;
+    case 'dview': S.dview = d.v; render(); break;
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') { S.q = e.target.value; const r = document.getElementById('res'); if (r && (S.busca || S.q.trim())) r.innerHTML = resBusca(); else { render.focoQ = true; render(); } }
+  if (e.target.id === 'fq' && F) { F.erro = false; e.target.closest('label').classList.remove('err'); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $layer.innerHTML) fechar(); });
+
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!document.activeElement?.matches('input,textarea')) render(); }, 150); });
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && S.papel && !$layer.innerHTML) { await carregar(); render(); } });
+setInterval(async () => { if (S.papel && !document.hidden && !$layer.innerHTML && !document.activeElement?.matches('input,textarea')) { await carregar(); render.keep = true; render(); } }, 60000);
+
+/* ---------------- início ---------------- */
+sb.auth.onAuthStateChange((ev, sess) => {
+  if (ev === 'SIGNED_IN' && sess && !S.papel) setTimeout(() => aposLogin(sess.user));
+  if (ev === 'SIGNED_OUT') { S.papel = null; }
+});
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (data.session) await aposLogin(data.session.user); else vLogin();
+})();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
