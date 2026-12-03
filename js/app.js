@@ -1,7 +1,7 @@
 const { createClient } = window.supabase;
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
-const ESPERA = new Promise(r => setTimeout(r, Math.max(0, 1500 - (performance.now() - (window.T0 || 0)))));
+const ESPERA = new Promise(r => setTimeout(r, Math.max(0, 800 - (performance.now() - (window.T0 || 0)))));
 const RECUP = /type=recovery/.test(location.hash);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 const $app = document.getElementById('app');
@@ -479,7 +479,7 @@ function vDitar() {
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v35</small></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v36</small></div>`, 'form');
   ouvir(document.querySelector('.micb'));
 }
 function pararVoz(enviar) {
