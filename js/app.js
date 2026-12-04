@@ -424,12 +424,12 @@ async function vAlarme() {
 const NUM = { um: 1, uma: 1, dois: 2, duas: 2, 'três': 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12 };
 function interpretar(txt) {
   const sem = w => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const orig = txt.toLowerCase().replace(/[.,!?;]/g, ' ').split(/\s+/).filter(Boolean);
-  let t = ' ' + orig.map(sem).join(' ') + ' ';
+  const orig = txt.replace(/[,!?;]/g, ' ').replace(/\.(?=\s|$)/g, ' ').split(/\s+/).filter(Boolean);
+  let t = ' ' + orig.map(w => sem(w.toLowerCase())).join(' ') + ' ';
   const r = {};
   const tira = re => { t = t.replace(re, ' '); };
   if (/\bpessoal\b/.test(t)) { r.tipo = 'pessoal'; tira(/\b(compromisso )?pessoal\b/); }
-  if (/\b(reunião|reuniao|trabalho)\b/.test(t)) { r.tipo = r.tipo || 'reuniao'; tira(/\b(marcar |marca )?(uma )?(reunião|reuniao|trabalho)\b/); }
+  if (/\b(reuniao|trabalho)\b/.test(t)) { r.tipo = r.tipo || 'reuniao'; tira(/\b(de |do )?trabalho\b/); }
   if (/\bonline\b/.test(t)) { r.onde = 'online'; tira(/\bonline\b/); }
   if (/\bno escrit[oó]rio\b/.test(t)) { r.onde = 'escritorio'; tira(/\bno escrit[oó]rio\b/); }
   if (/\btod[oa]s? (as )?semanas?\b/.test(t)) { r.repetir = 'semana'; tira(/\btod[oa]s? (as )?semanas?\b/); }
@@ -465,17 +465,24 @@ function interpretar(txt) {
   // alarme
   if (/\bsem (o )?alarme\b|\bnao (precisa|quero|coloca|coloque|bota)( de)?( o)? alarme\b/.test(t)) { r.alarme = false; tira(/\bsem (o )?alarme\b|\bnao (precisa|quero|coloca|coloque|bota)( de)?( o)? alarme\b/); }
   else if (/\balarme\b/.test(t)) { r.alarme = true; }
-  // com quem: o que sobrou, sem palavras de comando
-  const FILL = /\b(claude|eu|quero|queria|gostaria|que|voce|vc|me|mim|pra mim|por favor|favor|marque|marca|marcar|agende|agendar|agenda|anote|anota|anotar|coloque|coloca|colocar|bota|botar|ponha|poe|cria|criar|crie|alarme|lembrete|compromisso|horas?|e|o|a|os|as|um|uma|pro|pra|para|no|na|nos|nas|de|do|da|dia|em)\b/g;
-  const limpa = x => x.replace(FILL, ' ').replace(/\s+/g, ' ').trim();
-  let q, pos = t.search(/\bcom\b/);
-  if (pos >= 0) {
-    const antes = limpa(t.slice(0, pos)), depois = t.slice(pos + 4).replace(/\b(e )?(coloque|coloca|bota|com) (o )?alarme\b/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s+(e|no|na|de|da|do)$/, '').replace(/^(o|a|os|as)\s+/, '');
-    q = antes ? `${antes} com ${depois}` : depois;
-  } else q = limpa(t);
-  q = q.replace(/\s+/g, ' ').trim();
-  if (q) { let i = 0; q = q.split(' ').map(w => { while (i < orig.length && sem(orig[i]) !== w) i++; return i < orig.length ? orig[i++] : w; }).join(' '); }
-  if (q) r.com_quem = q.replace(/\b(dr|dra|sr|sra)\b\.?/gi, m => m.replace('.', '') + '.').replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toUpperCase()).replace(/ (Da|De|Do|Das|Dos|E|Com|O|A|Na|No|Em)(?= )/g, w => w.toLowerCase());
+  // título: resumo do que sobrou
+  tira(/\b(pela|de|da|a|na) (manha|tarde|noite)\b/g);
+  tira(/\b(e )?(coloque|coloca|coloca|bota|poe|ponha|com|liga|ligue)( o)? alarme\b/g);
+  tira(/\b(claude|eu|quero|queria|gostaria|que|voce|vc|me|mim|por favor|favor|marque|marca|marcar|agende|agendar|agenda|anote|anota|anotar|coloque|coloca|colocar|bota|botar|ponha|poe|cria|criar|crie|alarme|lembrete|compromisso|horas?|um|uma|dia)\b/g);
+  const FN = /^(o|a|os|as|de|do|da|dos|das|no|na|nos|nas|em|pro|pra|para|e|por|pelo|pela|ao|com)$/;
+  let w = t.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  while (w.length && FN.test(w[0]) && w[0] !== 'com') w.shift();
+  while (w.length && FN.test(w[w.length - 1])) w.pop();
+  w = w.filter((x, i) => !(FN.test(x) && FN.test(w[i + 1] || '') && !/^(com)$/.test(x)));
+  if (w.length) {
+    let i = 0;
+    let q = w.map(x => { while (i < orig.length && sem(orig[i].toLowerCase()) !== x) i++; return i < orig.length ? orig[i++] : x; });
+    q = q.map((x, k) => (k > 0 && /^com$/i.test(q[k - 1]) && !FN.test(x.toLowerCase())) || /^(dr|dra|sr|sra)\.?$/i.test(x) ? x[0].toUpperCase() + x.slice(1) : (FN.test(x.toLowerCase()) ? x.toLowerCase() : x));
+    let s2 = q.join(' ').replace(/\b(Dr|Dra|Sr|Sra)\b\.?/g, '$1.');
+    if (/^com /i.test(s2)) s2 = (r.tipo === 'pessoal' ? '' : 'Reunião ') + s2.replace(/^com /i, r.tipo === 'pessoal' ? '' : 'com ');
+    s2 = s2.replace(/\breuniao\b/i, 'reunião').trim();
+    r.com_quem = s2[0].toUpperCase() + s2.slice(1);
+  }
   return r;
 }
 let REC = null;
@@ -493,8 +500,15 @@ function vDitar() {
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v38</small></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v39</small></div>`, 'form');
   ouvir(document.querySelector('.micb'));
+}
+// iPhone às vezes repete pedaços da fala: tira trechos que já estão dentro de outro
+function juntaFala(seg) {
+  const ws = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+  const dentro = (a, b) => { const c = ws(b); return ws(a).every(w => { const i = c.indexOf(w); if (i < 0) return false; c.splice(i, 1); return true; }); };
+  const out = seg.filter((x, i) => !seg.some((y, j) => j !== i && y.length > x.length && dentro(x, y)));
+  return out.filter((x, i) => out.indexOf(x) === i).join(' ').replace(/\s+/g, ' ').trim();
 }
 function pararVoz(enviar) {
   if (!REC) return;
@@ -511,11 +525,11 @@ function ouvir(btn) {
   if (st) st.textContent = 'Iniciando…';
   const liga = () => { rec.ativo = true; btn.classList.add('on'); if (st && document.body.contains(st)) st.textContent = 'Ouvindo… toque no microfone para salvar'; };
   rec.onstart = liga; rec.onaudiostart = liga;
-  rec.fin = '';
+  rec.fins = [];
   rec.onresult = e => {
-    let tmp = '';
-    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) rec.fin += ' ' + t; else tmp += ' ' + t; }
-    rec.txt = (rec.fin + tmp).replace(/\s+/g, ' ').trim();
+    let tmp = [];
+    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript.trim(); if (!t) continue; if (e.results[i].isFinal) rec.fins.push(t); else tmp.push(t); }
+    rec.txt = juntaFala([...rec.fins, ...tmp]);
     if (out && rec.txt) { out.textContent = rec.txt; out.classList.add('on'); }
   };
   rec.onend = () => {
