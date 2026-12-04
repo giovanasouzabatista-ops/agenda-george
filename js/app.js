@@ -497,11 +497,11 @@ function vDitar() {
       <button class="ok" data-a="okditar" style="margin:10px auto 0;display:block">Enviar</button></div></div>`, 'form');
     return;
   }
+  ouvir();
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
-    <div class="vozc"><button class="micb" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
+    <div class="vozc"><button class="micb on" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v39</small></div>`, 'form');
-  ouvir(document.querySelector('.micb'));
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v40</small></div>`, 'form');
 }
 // iPhone às vezes repete pedaços da fala: tira trechos que já estão dentro de outro
 function juntaFala(seg) {
@@ -511,35 +511,36 @@ function juntaFala(seg) {
   return out.filter((x, i) => out.indexOf(x) === i).join(' ').replace(/\s+/g, ' ').trim();
 }
 function pararVoz(enviar) {
-  if (!REC) return;
-  REC.enviar = enviar;
-  if (enviar) REC.stop(); else REC.abort();
+  const rec = REC; if (!rec) return;
+  REC = null;
+  if (enviar && rec.txt) { rec.enviar = false; try { rec.abort(); } catch (_) {} aplicarVoz(rec.txt); return; }
+  rec.enviar = enviar;
+  try { enviar ? rec.stop() : rec.abort(); } catch (_) {}
 }
-function ouvir(btn) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR || !btn) return;
+function ouvir() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
   if (REC) { if (REC.ativo) { pararVoz(true); return; } try { REC.enviar = false; REC.abort(); } catch (_) {} REC = null; }
   const rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = true;
-  rec.enviar = true; rec.txt = ''; rec.ativo = false;
-  const out = document.getElementById('dt'), st = document.getElementById('vst');
-  const pronto = msg => { if (REC === rec) REC = null; btn.classList.remove('on'); if (st && document.body.contains(st)) st.textContent = msg; };
-  if (st) st.textContent = 'Iniciando…';
-  const liga = () => { rec.ativo = true; btn.classList.add('on'); if (st && document.body.contains(st)) st.textContent = 'Ouvindo… toque no microfone para salvar'; };
+  rec.enviar = true; rec.txt = ''; rec.ativo = false; rec.fins = [];
+  const el = id => document.getElementById(id), btn = () => document.querySelector('.micb');
+  const msg = m => { const st = el('vst'); if (st) st.textContent = m; };
+  const pronto = m => { if (REC === rec) REC = null; btn()?.classList.remove('on'); msg(m); };
+  const liga = () => { rec.ativo = true; btn()?.classList.add('on'); msg('Ouvindo… toque no microfone para salvar'); };
   rec.onstart = liga; rec.onaudiostart = liga;
-  rec.fins = [];
   rec.onresult = e => {
-    let tmp = [];
+    const tmp = [];
     for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript.trim(); if (!t) continue; if (e.results[i].isFinal) rec.fins.push(t); else tmp.push(t); }
     rec.txt = juntaFala([...rec.fins, ...tmp]);
-    if (out && rec.txt) { out.textContent = rec.txt; out.classList.add('on'); }
+    const out = el('dt'); if (out && rec.txt) { out.textContent = rec.txt; out.classList.add('on'); }
   };
   rec.onend = () => {
     const ok = rec.enviar && rec.txt; pronto(rec.txt ? 'Salvando…' : 'Toque no microfone para falar');
     if (ok) aplicarVoz(rec.txt);
   };
-  rec.onerror = e => { rec.falhou = !rec.txt; rec.enviar = rec.enviar && !!rec.txt; if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Libere o microfone para o app'); };
+  rec.onerror = e => { rec.enviar = rec.enviar && !!rec.txt; if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Libere o microfone para o app'); };
   REC = rec;
   try { rec.start(); } catch (_) { pronto('Toque no microfone para falar'); return; }
-  liga();
+  rec.ativo = true;
 }
 function aplicarVoz(txt) {
   const r = interpretar(txt);
@@ -556,10 +557,10 @@ function aplicarVoz(txt) {
 
 /* formulário */
 let F = null;
-function novo(pre = {}) {
+function novo(pre = {}, semTela = false) {
   F = { id: null, tipo: george() ? 'reuniao' : 'reuniao', com_quem: '', data: pre.data || S.dia || hoje(), hora: pre.hora || proxHora(), duracao_min: 60, repetir: 'nao', dias: [], alarme: true, onde: 'escritorio', link: '', whatsapp: '', observacao: '', qual: pre.data && pre.data !== hoje() ? 'outro' : 'hoje' };
   if (F.data === hoje()) F.qual = 'hoje'; else if (F.data === add(hoje(), 1)) F.qual = 'amanha'; else F.qual = 'outro';
-  vForm();
+  if (!semTela) vForm();
 }
 function proxHora() { const n = new Date(); let m = n.getHours() * 60 + n.getMinutes(); m = Math.ceil((m + 1) / 15) * 15; if (m >= 24 * 60) m = 9 * 60; return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; }
 function editar(id) {
@@ -751,8 +752,8 @@ document.addEventListener('click', async e => {
     case 'frep': vOpts('Repetir', Object.entries(REP), F.repetir, 'srep'); break;
     case 'srep': F.repetir = d.v; if (d.v === 'semana' && !F.dias?.length) F.dias = [pd(F.data).getDay()]; vForm(); break;
     case 'ditar': vDitar(); break;
-    case 'voz': novo(isDesk() ? { data: S.anc } : { data: S.dia }); vDitar(); break;
-    case 'ouvir': ouvir(el); break;
+    case 'voz': novo(isDesk() ? { data: S.anc } : { data: S.dia }, true); vDitar(); break;
+    case 'ouvir': ouvir(); break;
     case 'tecvoz': { el.hidden = true; const b = document.getElementById('tecbox'); b.hidden = false; document.getElementById('dt').focus(); break; }
     case 'okditar': { const v = document.getElementById('dt').value; if (v.trim()) aplicarVoz(v); else vForm(); break; }
     case 'falarme': lerForm(); F.alarme = F.alarme === false; vForm(); break;
