@@ -16,12 +16,13 @@ h1{font-size:18px;margin:4px 0 4px}p{color:#999;margin:0 0 12px;font-size:13px}
 #log{font:12px ui-monospace,Menlo,monospace;background:#151518;border-radius:10px;padding:10px;white-space:pre-wrap;max-height:45vh;overflow:auto}
 </style></head><body>
 <h1>Teste do microfone</h1>
-<p>Rodada 2. Toque em cada letra (E, F, G, H, e depois A). Em cada uma: Falar → fale → Parar, <b>3 vezes</b>. Os resultados ficam guardados. No final, mande print.</p>
+<p>Rodada 3. <b>Feche o Safari de vez antes</b> (arraste pra cima). Abra, toque em zerar, depois <b>I</b>: Falar → fale → Parar, 3 vezes. Feche o Safari de vez de novo, abra e faça o <b>J</b> 3 vezes. Mande print.</p>
 <div class="m">
 <button data-m="A">A · novo, curto</button><button data-m="B">B · novo, contínuo</button>
 <button data-m="C">C · reaproveita</button><button data-m="D">D · novo, abort</button>
 <button data-m="E">E · reativa áudio</button><button data-m="F">F · libera microfone</button>
 <button data-m="G">G · quadro novo</button><button data-m="H">H · espera 15s</button>
+<button data-m="I">I · microfone sempre aberto</button><button data-m="J">J · áudio sempre ligado</button>
 </div>
 <div id="fr"></div>
 <button id="zera" style="display:block;margin:0 auto 6px;background:none;border:0;color:#777;font-size:12px">zerar resultados</button>
@@ -33,7 +34,7 @@ h1{font-size:18px;margin:4px 0 4px}p{color:#999;margin:0 0 12px;font-size:13px}
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const $ = id => document.getElementById(id);
 let modo = (location.hash.slice(1) || 'A'), rec = null, unico = null, ativo = false, t0 = 0, txt = '', ciclo = 0;
-const res = JSON.parse(localStorage.getItem('vt2') || 'null') || { A: [], B: [], C: [], D: [], E: [], F: [], G: [], H: [] };
+const res = JSON.parse(localStorage.getItem('vt2') || 'null') || { A: [], B: [], C: [], D: [], E: [], F: [], G: [], H: [], I: [], J: [] };
 const salva = () => localStorage.setItem('vt2', JSON.stringify(res));
 const log = m => { const l = $('log'); l.textContent = `[${modo}${ciclo}] ${((performance.now() - t0) / 1000).toFixed(1)}s ${m}\n` + l.textContent; };
 const placar = () => { $('ok').textContent = Object.entries(res).map(([k, v]) => `${k}: ${v.map(x => x ? '✅' : '❌').join('') || '–'}`).join('   '); };
@@ -81,6 +82,8 @@ $('mic').onclick = () => {
     fim(); return;
   }
   ciclo++; t0 = performance.now(); txt = ''; $('txt').textContent = '';
+  if (modo === 'I' && !window.__st) { window.__st = 1; navigator.mediaDevices?.getUserMedia({ audio: true }).then(st => { window.__st = st; log('microfone aberto e mantido'); }).catch(e => log('I erro ' + e.name)); }
+  if (modo === 'J') { try { if (!window.__ac) { const c = new (window.AudioContext || window.webkitAudioContext)(); const o = c.createOscillator(), g = c.createGain(); g.gain.value = 0.0001; o.connect(g); g.connect(c.destination); o.start(); window.__ac = c; log('áudio ligado'); } else window.__ac.resume(); } catch (e) { log('J erro ' + e.message); } }
   if (modo === 'C') { unico = unico || novo(true); rec = unico; } else rec = novo(modo === 'B' || modo === 'D');
   try { rec.start(); ativo = true; $('mic').classList.add('on'); $('mic').textContent = 'Parar'; log('start()'); }
   catch (e) { log('start falhou: ' + e.message); }
