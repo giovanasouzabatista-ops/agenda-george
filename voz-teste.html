@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Teste do microfone</title>
+<style>
+body{margin:0;font:15px -apple-system,system-ui,sans-serif;background:#0d0d0f;color:#eee;padding:16px 16px 40px}
+h1{font-size:18px;margin:4px 0 4px}p{color:#999;margin:0 0 12px;font-size:13px}
+.m{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.m button{padding:12px 8px;border-radius:12px;border:1px solid #333;background:#1b1b1f;color:#eee;font-size:14px}
+.m button.on{border-color:#cc1f2f;background:#3a0b10}
+#mic{display:block;margin:10px auto;width:96px;height:96px;border-radius:50%;border:0;background:#8e0d18;color:#fff;font-size:15px;font-weight:600}
+#mic.on{background:#cc1f2f;box-shadow:0 0 0 8px rgba(204,31,47,.25)}
+#txt{min-height:44px;text-align:center;font-size:17px;margin:6px 0 10px}
+#ok{text-align:center;font-size:15px;margin-bottom:8px}
+#log{font:12px ui-monospace,Menlo,monospace;background:#151518;border-radius:10px;padding:10px;white-space:pre-wrap;max-height:45vh;overflow:auto}
+</style></head><body>
+<h1>Teste do microfone</h1>
+<p>Escolha o modo A. Toque no botão vermelho, fale uma frase e toque de novo. Faça isso 3 vezes. Depois faça o mesmo nos modos B, C e D, e mande um print no final.</p>
+<div class="m">
+<button data-m="A">A · novo, curto</button><button data-m="B">B · novo, contínuo</button>
+<button data-m="C">C · reaproveita</button><button data-m="D">D · novo, abort</button>
+</div>
+<button id="mic">Falar</button>
+<div id="txt"></div>
+<div id="ok"></div>
+<div id="log"></div>
+<script>
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const $ = id => document.getElementById(id);
+let modo = 'A', rec = null, unico = null, ativo = false, t0 = 0, txt = '', ciclo = 0;
+const res = { A: [], B: [], C: [], D: [] };
+const log = m => { const l = $('log'); l.textContent = `[${modo}${ciclo}] ${((performance.now() - t0) / 1000).toFixed(1)}s ${m}\n` + l.textContent; };
+const placar = () => { $('ok').textContent = Object.entries(res).map(([k, v]) => `${k}: ${v.map(x => x ? '✅' : '❌').join('') || '–'}`).join('   '); };
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (ativo) return; modo = b.dataset.m; document.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === b)); log('modo ' + modo); });
+document.querySelector('[data-m=A]').classList.add('on');
+function novo(cont) {
+  const r = new SR(); r.lang = 'pt-BR'; r.interimResults = true; r.continuous = cont;
+  r.onstart = () => log('onstart'); r.onaudiostart = () => log('onaudiostart');
+  r.onresult = e => { let s = ''; for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript + ' '; txt = s.trim(); $('txt').textContent = txt; log('onresult: ' + txt.slice(0, 40)); };
+  r.onerror = e => log('onerror: ' + e.error);
+  r.onend = () => { log('onend'); if (ativo) fim(); };
+  return r;
+}
+function fim() { ativo = false; $('mic').classList.remove('on'); $('mic').textContent = 'Falar'; res[modo].push(!!txt); placar(); }
+$('mic').onclick = () => {
+  if (!SR) { log('Este aparelho não tem reconhecimento de voz'); return; }
+  if (ativo) {
+    if (modo === 'D') rec.abort(); else rec.stop();
+    log(modo === 'D' ? 'abort()' : 'stop()');
+    fim(); return;
+  }
+  ciclo++; t0 = performance.now(); txt = ''; $('txt').textContent = '';
+  if (modo === 'C') { unico = unico || novo(true); rec = unico; } else rec = novo(modo === 'B' || modo === 'D');
+  try { rec.start(); ativo = true; $('mic').classList.add('on'); $('mic').textContent = 'Parar'; log('start()'); }
+  catch (e) { log('start falhou: ' + e.message); }
+};
+placar();
+</script>
+</body></html>
