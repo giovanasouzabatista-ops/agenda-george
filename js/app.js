@@ -487,23 +487,47 @@ function interpretar(txt) {
   // título: resumo do que sobrou
   tira(/\b(pela|de|da|a|na) (manha|tarde|noite)\b/g);
   tira(/\b(e )?(coloque|coloca|coloca|bota|poe|ponha|com|liga|ligue)( o)? alarme\b/g);
-  tira(/\b(vai|va|ok|okay|entao|olha|bom|tipo|ai|ah|oi|ei|hey|alo|beleza|claude|eu|quero|queria|gostaria|que|voce|vc|me|mim|por favor|favor|marque|marca|marcar|agende|agendar|agenda|anote|anota|anotar|coloque|coloca|colocar|bota|botar|ponha|poe|cria|criar|crie|alarme|lembrete|compromisso|horas?|um|uma|dia)\b/g);
+  tira(/\b(vai|va|ok|okay|entao|olha|bom|tipo|ai|ah|oi|ei|hey|alo|beleza|claude|eu|quero|queria|gostaria|que|voce|vc|me|mim|por favor|favor|marque|marca|marcar|agende|agendar|agenda|anote|anota|anotar|marcasse|agendasse|anotasse|colocasse|tenho|tem|ter|ir|vou|preciso|precisa|coloque|coloca|colocar|bota|botar|ponha|poe|cria|criar|crie|alarme|lembrete|compromisso|horas?|um|uma|dia)\b/g);
   const FN = /^(o|a|os|as|de|do|da|dos|das|no|na|nos|nas|em|pro|pra|para|e|por|pelo|pela|ao|com)$/;
   let w = t.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   while (w.length && FN.test(w[0]) && w[0] !== 'com') w.shift();
   while (w.length && FN.test(w[w.length - 1])) w.pop();
   w = w.filter((x, i) => !(FN.test(x) && FN.test(w[i + 1] || '') && !/^(com)$/.test(x)));
-  const NOME = /^(reuniao|consulta|almoco|jantar|cafe|aula|visita|audiencia|dentista|medico|exame|treino|culto|missa|viagem|voo|entrevista|ligacao|call|evento|festa|aniversario|curso|palestra|terapia|academia)$/;
-  const k0 = w.findIndex(x => NOME.test(x)); if (k0 > 0) w = w.slice(k0);
-  if (w.length) {
-    let i = 0;
-    let q = w.map(x => { while (i < orig.length && sem(orig[i].toLowerCase()) !== x) i++; return i < orig.length ? orig[i++] : x; });
-    q = q.map((x, k) => (k > 0 && /^com$/i.test(q[k - 1]) && !FN.test(x.toLowerCase())) || /^(dr|dra|sr|sra)\.?$/i.test(x) ? x[0].toUpperCase() + x.slice(1) : (FN.test(x.toLowerCase()) ? x.toLowerCase() : x));
-    let s2 = q.join(' ').replace(/\b(Dr|Dra|Sr|Sra)\b\.?/g, '$1.');
-    if (/^com /i.test(s2)) s2 = (r.tipo === 'pessoal' ? '' : 'Reunião ') + s2.replace(/^com /i, r.tipo === 'pessoal' ? '' : 'com ');
-    s2 = s2.replace(/\breuniao\b/i, 'reunião').trim();
-    r.com_quem = s2[0].toUpperCase() + s2.slice(1);
+  // resumo: [tipo do evento] com [pessoa]  |  [tipo do evento] no/da [lugar]
+  const EV = { reuniao: 'Reunião', consulta: 'Consulta', almoco: 'Almoço', jantar: 'Jantar', cafe: 'Café', aula: 'Aula', visita: 'Visita', audiencia: 'Audiência', dentista: 'Dentista', medico: 'Médico', exame: 'Exame', treino: 'Treino', culto: 'Culto', missa: 'Missa', viagem: 'Viagem', voo: 'Voo', entrevista: 'Entrevista', ligacao: 'Ligação', call: 'Call', evento: 'Evento', festa: 'Festa', aniversario: 'Aniversário', curso: 'Curso', palestra: 'Palestra', terapia: 'Terapia', academia: 'Academia', cirurgia: 'Cirurgia', vacina: 'Vacina', prova: 'Prova', assembleia: 'Assembleia', apresentacao: 'Apresentação', pagamento: 'Pagamento', cartorio: 'Cartório', receita: 'Receita' };
+  const PARA = /^(e|que|pra|para|pro|em|as|o|a|os|sem|com|amanha|hoje|dia|semana|mes|todo|toda|sobre|porque|pois|mas|ja|tambem|depois|antes|la|aqui|ali|tudo|isso|esse|essa|pela|pelo|no|na|nos|nas|\d.*)$/;
+  const LIG = /^(da|do|de|dos|das)$/;
+  let ci = 0;
+  const caixa = w.map(x => { while (ci < orig.length && sem(orig[ci].toLowerCase()) !== x) ci++; return ci < orig.length ? orig[ci++] : x; });
+  const cap = x => /^(da|do|de|dos|das|e)$/i.test(x) ? x.toLowerCase() : x[0].toUpperCase() + x.slice(1);
+  const k0 = w.findIndex(x => EV[x]);
+  const ev = k0 >= 0 ? EV[w[k0]] : '';
+  let quem = [], lugar = [];
+  const kc = w.indexOf('com', Math.max(0, k0));
+  if (kc >= 0) {
+    let j = kc + 1;
+    const art = /^(o|a|os|as)$/.test(w[j] || '') ? w[j++] : '';
+    for (; j < w.length && quem.length < 4; j++) {
+      const x = w[j];
+      if (LIG.test(x)) { if (quem.length && w[j + 1] && !PARA.test(w[j + 1]) && !LIG.test(w[j + 1])) { quem.push(caixa[j].toLowerCase()); continue; } break; }
+      if (PARA.test(x)) break;
+      quem.push(/^(dr|dra|sr|sra)$/.test(x) ? cap(caixa[j]).replace(/\.?$/, '.') : caixa[j]);
+    }
+    if (quem.length && art) quem.unshift(art);
+  } else if (k0 >= 0 && /^(no|na|nos|nas|do|da|dos|das|de|em|sobre)$/.test(w[k0 + 1 + (/^(la|ali|aqui)$/.test(w[k0 + 1] || '') ? 1 : 0)] || '')) {
+    const k1 = k0 + 1 + (/^(la|ali|aqui)$/.test(w[k0 + 1]) ? 1 : 0);
+    lugar.push(w[k1]);
+    for (let j = k1 + 1; j < w.length && lugar.length < 3; j++) { if (PARA.test(w[j]) || LIG.test(w[j]) || EV[w[j]]) break; lugar.push(caixa[j]); }
+    if (lugar.length < 2) lugar = [];
   }
+  let titulo = '';
+  if (quem.length) titulo = `${ev || (r.tipo === 'pessoal' ? 'Compromisso' : 'Reunião')} com ${quem.join(' ')}`;
+  else if (ev && lugar.length) titulo = `${ev} ${lugar.join(' ')}`;
+  else if (ev && k0 > 0 && k0 < 5 && caixa.slice(0, k0).some(x => /^[A-ZÀ-Ú]/.test(x))) titulo = caixa.slice(0, k0 + 1).join(' ');
+  else if (ev) titulo = ev;
+  else if (w.length) titulo = caixa.filter((x, i) => !(i === 0 && /^(o|a|e)$/i.test(x))).slice(0, 5).join(' ');
+  titulo = titulo.replace(/\s+/g, ' ').trim();
+  if (titulo) r.com_quem = titulo[0].toUpperCase() + titulo.slice(1);
   return r;
 }
 let REC = null;
