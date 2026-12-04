@@ -530,7 +530,7 @@ function interpretar(txt) {
   if (titulo) r.com_quem = titulo[0].toUpperCase() + titulo.slice(1);
   return r;
 }
-let REC = null;
+let SRI = null, SES = null; // um único reconhecedor reaproveitado (o iPhone trava se criar vários)
 function vDitar() {
   lerForm();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -546,7 +546,7 @@ function vDitar() {
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb on" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v41</small></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v42</small></div>`, 'form');
 }
 // iPhone às vezes repete pedaços da fala: tira trechos que já estão dentro de outro
 function juntaFala(seg) {
@@ -556,39 +556,49 @@ function juntaFala(seg) {
   return out.filter((x, i) => out.indexOf(x) === i).join(' ').replace(/\s+/g, ' ').trim();
 }
 function pararVoz(enviar) {
-  const rec = REC; if (!rec) return;
-  REC = null;
-  if (enviar && rec.txt) { rec.enviar = false; try { rec.abort(); } catch (_) {} aplicarVoz(rec.txt); return; }
-  rec.enviar = enviar;
-  try { enviar ? rec.stop() : rec.abort(); } catch (_) {}
+  const ses = SES; if (!ses) return;
+  SES = null;
+  ses.enviar = false;
+  try { SRI && SRI.stop(); } catch (_) {}
+  if (enviar && ses.txt) aplicarVoz(ses.txt);
 }
-function ouvir(tent = 0) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
-  if (REC) { if (REC.ativo) { pararVoz(true); return; } try { REC.enviar = false; REC.abort(); } catch (_) {} REC = null; }
-  const rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = true;
-  rec.enviar = true; rec.txt = ''; rec.ativo = false; rec.fins = [];
-  const el = id => document.getElementById(id), btn = () => document.querySelector('.micb');
-  const msg = m => { const st = el('vst'); if (st) st.textContent = m; };
-  const pronto = m => { if (REC === rec) REC = null; btn()?.classList.remove('on'); msg(m); };
-  const liga = () => { rec.ativo = true; btn()?.classList.add('on'); msg('Ouvindo… toque no microfone para salvar'); };
-  rec.onstart = liga; rec.onaudiostart = liga;
-  rec.onresult = e => {
+const ERRO_VOZ = { 'not-allowed': 'Microfone bloqueado. Libere em Ajustes.', 'service-not-allowed': 'O iPhone bloqueou o reconhecimento de voz. Ative o Ditado em Ajustes › Geral › Teclado.', 'audio-capture': 'Microfone ocupado. Pare música ou vídeo e tente de novo.', 'network': 'Sem internet para reconhecer a voz.', 'no-speech': 'Não ouvi nada. Toque no microfone e fale.' };
+function vozMsg(m) { const st = document.getElementById('vst'); if (st) st.textContent = m; }
+function vozBtn(on) { document.querySelector('.micb')?.classList.toggle('on', on); }
+function iniciarSRI() {
+  if (SRI) return SRI;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+  SRI = new SR(); SRI.lang = 'pt-BR'; SRI.interimResults = true; SRI.continuous = true; SRI.rodando = false;
+  const liga = () => { SRI.rodando = true; if (SES) { SES.ativo = true; vozBtn(true); vozMsg('Ouvindo… toque no microfone para salvar'); } };
+  SRI.onstart = liga; SRI.onaudiostart = liga;
+  SRI.onresult = e => {
+    const ses = SES; if (!ses) return;
     const tmp = [];
-    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript.trim(); if (!t) continue; if (e.results[i].isFinal) rec.fins.push(t); else tmp.push(t); }
-    rec.txt = juntaFala([...rec.fins, ...tmp]);
-    const out = el('dt'); if (out && rec.txt) { out.textContent = rec.txt; out.classList.add('on'); }
+    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript.trim(); if (!t) continue; if (e.results[i].isFinal) ses.fins.push(t); else tmp.push(t); }
+    ses.txt = juntaFala([...ses.fins, ...tmp]);
+    const out = document.getElementById('dt'); if (out && ses.txt) { out.textContent = ses.txt; out.classList.add('on'); }
   };
-  rec.t0 = Date.now();
-  const ERRO = { 'not-allowed': 'Microfone bloqueado. Libere em Ajustes.', 'service-not-allowed': 'O iPhone bloqueou o reconhecimento de voz. Ative o Ditado em Ajustes › Geral › Teclado.', 'audio-capture': 'Microfone ocupado. Pare música ou vídeo e tente de novo.', 'network': 'Sem internet para reconhecer a voz.', 'no-speech': 'Não ouvi nada. Toque no microfone e fale.' };
-  rec.onend = () => {
-    if (REC === rec && rec.enviar && !rec.txt && !rec.erro && tent < 2 && Date.now() - rec.t0 < 4000 && document.querySelector('.micb')) { REC = null; return ouvir(tent + 1); }
-    const ok = rec.enviar && rec.txt; pronto(rec.txt ? 'Salvando…' : (ERRO[rec.erro] || (rec.erro ? `Não funcionou (${rec.erro}). Toque no microfone de novo.` : 'Toque no microfone para falar')));
-    if (ok) aplicarVoz(rec.txt);
+  SRI.onerror = e => { if (SES && e.error !== 'aborted') SES.erro = e.error; };
+  SRI.onend = () => {
+    SRI.rodando = false;
+    const ses = SES;
+    if (ses && ses.pendente) { ses.pendente = false; try { SRI.start(); SRI.rodando = true; } catch (_) {} return; }
+    if (!ses) return;
+    if (ses.enviar && !ses.txt && !ses.erro && ses.tent < 2 && Date.now() - ses.t0 < 4000 && document.querySelector('.micb')) { ses.tent++; ses.t0 = Date.now(); try { SRI.start(); SRI.rodando = true; } catch (_) {} return; }
+    SES = null; vozBtn(false);
+    if (ses.enviar && ses.txt) { vozMsg('Salvando…'); aplicarVoz(ses.txt); return; }
+    vozMsg(ERRO_VOZ[ses.erro] || (ses.erro ? `Não funcionou (${ses.erro}). Toque no microfone de novo.` : 'Toque no microfone para falar'));
   };
-  rec.onerror = e => { rec.erro = e.error === 'aborted' ? '' : e.error; rec.enviar = rec.enviar && !!rec.txt; };
-  REC = rec;
-  try { rec.start(); } catch (_) { pronto('Toque no microfone para falar'); return; }
-  rec.ativo = true;
+  return SRI;
+}
+function ouvir() {
+  if (SES && SES.ativo) { pararVoz(true); return; }
+  const sr = iniciarSRI(); if (!sr) return;
+  SES = { txt: '', fins: [], enviar: true, ativo: true, tent: 0, t0: Date.now(), erro: '' };
+  vozBtn(true);
+  if (sr.rodando) { SES.pendente = true; try { sr.stop(); } catch (_) {} return; }
+  try { sr.start(); sr.rodando = true; }
+  catch (_) { SES.pendente = true; try { sr.stop(); } catch (_) {} }
 }
 function aplicarVoz(txt) {
   const r = interpretar(txt);
