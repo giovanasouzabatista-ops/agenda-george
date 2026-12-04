@@ -210,6 +210,25 @@ function listaDia(dia) {
   return `<div class="tl2">${l.map((x, i) => linha(x, dia, i === hiIdx)).join('')}</div>`;
 }
 
+/* troca só o que mudou na tela (sem piscar/recarregar) */
+function morph(alvo, html) {
+  const t = document.createElement('div'); t.innerHTML = html;
+  filhos(alvo, t);
+}
+function filhos(a, b) {
+  const ac = [...a.childNodes], bc = [...b.childNodes];
+  bc.forEach((n, i) => { if (i >= ac.length) a.appendChild(n); else igualar(ac[i], n); });
+  for (let i = bc.length; i < ac.length; i++) ac[i].remove();
+}
+function igualar(x, y) {
+  if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { x.replaceWith(y); return; }
+  if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+  for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+  for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+  if ((x.tagName === 'INPUT' || x.tagName === 'TEXTAREA') && document.activeElement !== x && x.value !== (y.getAttribute('value') || '')) x.value = y.getAttribute('value') || '';
+  filhos(x, y);
+}
+
 /* ----- celular ----- */
 function vMob() {
   const sc = document.querySelector('.scroll')?.scrollTop || 0;
@@ -217,12 +236,12 @@ function vMob() {
   if (S.busca) corpo = vBusca();
   else if (S.tab === 'hoje') corpo = vHoje();
   else corpo = vCal();
-  $app.innerHTML = `<div class="m">${corpo}
+  morph($app, `<div class="m">${corpo}
     ${S.busca ? '' : `<nav class="dock">
       <button class="${S.tab === 'hoje' ? 'on' : ''}" data-a="tab" data-t="hoje" aria-label="Hoje">${ic('today')}<span>Hoje</span></button>
       <button class="plus" data-a="novo" aria-label="Novo compromisso">${ic('plus')}</button>
-      <button class="${S.tab === 'cal' ? 'on' : ''}" data-a="tab" data-t="cal" aria-label="Calendário">${ic('cal')}<span>Agenda</span></button></nav>`}</div>`;
-  const s = document.querySelector('.scroll'); if (s && render.keep) s.scrollTop = sc;
+      <button class="${S.tab === 'cal' ? 'on' : ''}" data-a="tab" data-t="cal" aria-label="Calendário">${ic('cal')}<span>Agenda</span></button></nav>`}</div>`);
+  const s = document.querySelector('.scroll'); if (s) s.scrollTop = render.keep ? sc : 0;
   render.keep = false;
   if (S.busca) { const i = document.getElementById('q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
@@ -311,7 +330,7 @@ function vDesk() {
     corpo = vMesD(a);
   }
   const q = S.q.trim();
-  $app.innerHTML = `<div class="d">${vSide()}<div class="main">
+  morph($app, `<div class="d">${vSide()}<div class="main">
     <div class="bar">
       <button class="pill" data-a="dhoje">Hoje</button>
       <button class="ic" data-a="dnav" data-n="-1" aria-label="Anterior">${ic('left')}</button>
@@ -322,7 +341,7 @@ function vDesk() {
       <div class="seg"><button class="${S.dview === 'semana' ? 'on' : ''}" data-a="dview" data-v="semana">Semana</button><button class="${S.dview === 'mes' ? 'on' : ''}" data-a="dview" data-v="mes">Mês</button></div>
     </div>
     ${q ? `<div class="scroll" id="res" style="max-width:640px;width:100%;margin:0 auto;padding-bottom:40px">${resBusca()}</div>` : corpo}
-  </div></div>`;
+  </div></div>`);
   const w = document.querySelector('.wkv');
   if (w) { w.scrollTop = render.wtop ?? 7 * 48 - 10; w.onscroll = () => { render.wtop = w.scrollTop; }; }
   if (render.focoQ) { const i = document.getElementById('q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); render.focoQ = false; }
@@ -468,12 +487,14 @@ function interpretar(txt) {
   // título: resumo do que sobrou
   tira(/\b(pela|de|da|a|na) (manha|tarde|noite)\b/g);
   tira(/\b(e )?(coloque|coloca|coloca|bota|poe|ponha|com|liga|ligue)( o)? alarme\b/g);
-  tira(/\b(claude|eu|quero|queria|gostaria|que|voce|vc|me|mim|por favor|favor|marque|marca|marcar|agende|agendar|agenda|anote|anota|anotar|coloque|coloca|colocar|bota|botar|ponha|poe|cria|criar|crie|alarme|lembrete|compromisso|horas?|um|uma|dia)\b/g);
+  tira(/\b(vai|va|ok|okay|entao|olha|bom|tipo|ai|ah|oi|ei|hey|alo|beleza|claude|eu|quero|queria|gostaria|que|voce|vc|me|mim|por favor|favor|marque|marca|marcar|agende|agendar|agenda|anote|anota|anotar|coloque|coloca|colocar|bota|botar|ponha|poe|cria|criar|crie|alarme|lembrete|compromisso|horas?|um|uma|dia)\b/g);
   const FN = /^(o|a|os|as|de|do|da|dos|das|no|na|nos|nas|em|pro|pra|para|e|por|pelo|pela|ao|com)$/;
   let w = t.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   while (w.length && FN.test(w[0]) && w[0] !== 'com') w.shift();
   while (w.length && FN.test(w[w.length - 1])) w.pop();
   w = w.filter((x, i) => !(FN.test(x) && FN.test(w[i + 1] || '') && !/^(com)$/.test(x)));
+  const NOME = /^(reuniao|consulta|almoco|jantar|cafe|aula|visita|audiencia|dentista|medico|exame|treino|culto|missa|viagem|voo|entrevista|ligacao|call|evento|festa|aniversario|curso|palestra|terapia|academia)$/;
+  const k0 = w.findIndex(x => NOME.test(x)); if (k0 > 0) w = w.slice(k0);
   if (w.length) {
     let i = 0;
     let q = w.map(x => { while (i < orig.length && sem(orig[i].toLowerCase()) !== x) i++; return i < orig.length ? orig[i++] : x; });
@@ -501,7 +522,7 @@ function vDitar() {
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb on" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v40</small></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v41</small></div>`, 'form');
 }
 // iPhone às vezes repete pedaços da fala: tira trechos que já estão dentro de outro
 function juntaFala(seg) {
@@ -517,7 +538,7 @@ function pararVoz(enviar) {
   rec.enviar = enviar;
   try { enviar ? rec.stop() : rec.abort(); } catch (_) {}
 }
-function ouvir() {
+function ouvir(tent = 0) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
   if (REC) { if (REC.ativo) { pararVoz(true); return; } try { REC.enviar = false; REC.abort(); } catch (_) {} REC = null; }
   const rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = true;
@@ -533,11 +554,14 @@ function ouvir() {
     rec.txt = juntaFala([...rec.fins, ...tmp]);
     const out = el('dt'); if (out && rec.txt) { out.textContent = rec.txt; out.classList.add('on'); }
   };
+  rec.t0 = Date.now();
+  const ERRO = { 'not-allowed': 'Microfone bloqueado. Libere em Ajustes.', 'service-not-allowed': 'O iPhone bloqueou o reconhecimento de voz. Ative o Ditado em Ajustes › Geral › Teclado.', 'audio-capture': 'Microfone ocupado. Pare música ou vídeo e tente de novo.', 'network': 'Sem internet para reconhecer a voz.', 'no-speech': 'Não ouvi nada. Toque no microfone e fale.' };
   rec.onend = () => {
-    const ok = rec.enviar && rec.txt; pronto(rec.txt ? 'Salvando…' : 'Toque no microfone para falar');
+    if (REC === rec && rec.enviar && !rec.txt && !rec.erro && tent < 2 && Date.now() - rec.t0 < 4000 && document.querySelector('.micb')) { REC = null; return ouvir(tent + 1); }
+    const ok = rec.enviar && rec.txt; pronto(rec.txt ? 'Salvando…' : (ERRO[rec.erro] || (rec.erro ? `Não funcionou (${rec.erro}). Toque no microfone de novo.` : 'Toque no microfone para falar')));
     if (ok) aplicarVoz(rec.txt);
   };
-  rec.onerror = e => { rec.enviar = rec.enviar && !!rec.txt; if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Libere o microfone para o app'); };
+  rec.onerror = e => { rec.erro = e.error === 'aborted' ? '' : e.error; rec.enviar = rec.enviar && !!rec.txt; };
   REC = rec;
   try { rec.start(); } catch (_) { pronto('Toque no microfone para falar'); return; }
   rec.ativo = true;
