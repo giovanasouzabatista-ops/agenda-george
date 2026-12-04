@@ -16,11 +16,15 @@ h1{font-size:18px;margin:4px 0 4px}p{color:#999;margin:0 0 12px;font-size:13px}
 #log{font:12px ui-monospace,Menlo,monospace;background:#151518;border-radius:10px;padding:10px;white-space:pre-wrap;max-height:45vh;overflow:auto}
 </style></head><body>
 <h1>Teste do microfone</h1>
-<p>Escolha o modo A. Toque no botão vermelho, fale uma frase e toque de novo. Faça isso 3 vezes. Depois faça o mesmo nos modos B, C e D, e mande um print no final.</p>
+<p>Rodada 2. Toque em cada letra (E, F, G, H, e depois A). Em cada uma: Falar → fale → Parar, <b>3 vezes</b>. Os resultados ficam guardados. No final, mande print.</p>
 <div class="m">
 <button data-m="A">A · novo, curto</button><button data-m="B">B · novo, contínuo</button>
 <button data-m="C">C · reaproveita</button><button data-m="D">D · novo, abort</button>
+<button data-m="E">E · reativa áudio</button><button data-m="F">F · libera microfone</button>
+<button data-m="G">G · quadro novo</button><button data-m="H">H · espera 15s</button>
 </div>
+<div id="fr"></div>
+<button id="zera" style="display:block;margin:0 auto 6px;background:none;border:0;color:#777;font-size:12px">zerar resultados</button>
 <button id="mic">Falar</button>
 <div id="txt"></div>
 <div id="ok"></div>
@@ -28,12 +32,14 @@ h1{font-size:18px;margin:4px 0 4px}p{color:#999;margin:0 0 12px;font-size:13px}
 <script>
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const $ = id => document.getElementById(id);
-let modo = 'A', rec = null, unico = null, ativo = false, t0 = 0, txt = '', ciclo = 0;
-const res = { A: [], B: [], C: [], D: [] };
+let modo = (location.hash.slice(1) || 'A'), rec = null, unico = null, ativo = false, t0 = 0, txt = '', ciclo = 0;
+const res = JSON.parse(localStorage.getItem('vt2') || 'null') || { A: [], B: [], C: [], D: [], E: [], F: [], G: [], H: [] };
+const salva = () => localStorage.setItem('vt2', JSON.stringify(res));
 const log = m => { const l = $('log'); l.textContent = `[${modo}${ciclo}] ${((performance.now() - t0) / 1000).toFixed(1)}s ${m}\n` + l.textContent; };
 const placar = () => { $('ok').textContent = Object.entries(res).map(([k, v]) => `${k}: ${v.map(x => x ? '✅' : '❌').join('') || '–'}`).join('   '); };
-document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (ativo) return; modo = b.dataset.m; document.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === b)); log('modo ' + modo); });
-document.querySelector('[data-m=A]').classList.add('on');
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (ativo) return; location.hash = b.dataset.m; location.reload(); });
+document.querySelector(`[data-m=${modo}]`)?.classList.add('on');
+document.getElementById('zera').onclick = () => { localStorage.removeItem('vt2'); location.hash = 'A'; location.reload(); };
 function novo(cont) {
   const r = new SR(); r.lang = 'pt-BR'; r.interimResults = true; r.continuous = cont;
   r.onstart = () => log('onstart'); r.onaudiostart = () => log('onaudiostart');
@@ -42,8 +48,32 @@ function novo(cont) {
   r.onend = () => { log('onend'); if (ativo) fim(); };
   return r;
 }
-function fim() { ativo = false; $('mic').classList.remove('on'); $('mic').textContent = 'Falar'; res[modo].push(!!txt); placar(); }
+function depois() {
+  if (modo === 'E') { try { const c = new (window.AudioContext || window.webkitAudioContext)(); const b = c.createBuffer(1, 2205, 22050); const n = c.createBufferSource(); n.buffer = b; n.connect(c.destination); n.start(); setTimeout(() => c.close(), 400); log('áudio reativado'); } catch (e) { log('E erro ' + e.message); } }
+  if (modo === 'F') { navigator.mediaDevices?.getUserMedia({ audio: true }).then(st => { st.getTracks().forEach(t => t.stop()); log('microfone liberado'); }).catch(e => log('F erro ' + e.name)); }
+  if (modo === 'H') { const m = $('mic'); m.disabled = true; let n = 15; const t = setInterval(() => { m.textContent = 'Espere ' + n--; if (n < 0) { clearInterval(t); m.disabled = false; m.textContent = 'Falar'; } }, 1000); }
+}
+function fim() { depois(); ativo = false; $('mic').classList.remove('on'); $('mic').textContent = 'Falar'; res[modo].push(!!txt); salva(); placar(); }
+function quadro() {
+  $('fr').innerHTML = '';
+  const f = document.createElement('iframe');
+  f.style.cssText = 'width:100%;height:120px;border:0;border-radius:12px;background:#151518';
+  f.srcdoc = `<body style="margin:0;display:grid;place-items:center;height:100%;background:#151518;font:15px -apple-system,sans-serif"><button id=b style="width:90px;height:90px;border-radius:50%;border:0;background:#8e0d18;color:#fff;font-weight:600">Falar</button><script>
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let r=null,on=false,tx='';const P=m=>parent.postMessage(m,'*');
+  b.onclick=()=>{if(on){r.stop();on=false;b.textContent='...';P({t:'fim',tx});return;}r=new SR();r.lang='pt-BR';r.interimResults=true;r.continuous=true;tx='';
+  r.onstart=()=>P({t:'log',m:'onstart'});r.onresult=e=>{let s='';for(let i=0;i<e.results.length;i++)s+=e.results[i][0].transcript+' ';tx=s.trim();P({t:'txt',tx})};r.onerror=e=>P({t:'log',m:'onerror: '+e.error});r.onend=()=>P({t:'log',m:'onend'});
+  r.start();on=true;b.textContent='Parar';P({t:'ini'})};<\/script></body>`;
+  $('fr').appendChild(f);
+}
+addEventListener('message', e => {
+  const d = e.data || {}; if (modo !== 'G') return;
+  if (d.t === 'ini') { ciclo++; t0 = performance.now(); txt = ''; $('txt').textContent = ''; log('start() no quadro'); }
+  if (d.t === 'log') log(d.m);
+  if (d.t === 'txt') { txt = d.tx; $('txt').textContent = txt; log('onresult: ' + txt.slice(0, 40)); }
+  if (d.t === 'fim') { res.G.push(!!d.tx); salva(); placar(); setTimeout(quadro, 300); }
+});
 $('mic').onclick = () => {
+  if (modo === 'G') { log('No modo G use o botão dentro do quadro'); return; }
   if (!SR) { log('Este aparelho não tem reconhecimento de voz'); return; }
   if (ativo) {
     if (modo === 'D') rec.abort(); else rec.stop();
@@ -56,5 +86,6 @@ $('mic').onclick = () => {
   catch (e) { log('start falhou: ' + e.message); }
 };
 placar();
+$('mic').style.display = modo === 'G' ? 'none' : ''; if (modo === 'G') quadro(); log('modo ' + modo);
 </script>
 </body></html>
