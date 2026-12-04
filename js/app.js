@@ -546,7 +546,7 @@ function vDitar() {
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb on" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v43</small></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v44</small></div>`, 'form');
 }
 // iPhone às vezes repete pedaços da fala: tira trechos que já estão dentro de outro
 function juntaFala(seg) {
