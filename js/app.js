@@ -530,7 +530,7 @@ function interpretar(txt) {
   if (titulo) r.com_quem = titulo[0].toUpperCase() + titulo.slice(1);
   return r;
 }
-let SRI = null, SES = null; // um único reconhecedor reaproveitado (o iPhone trava se criar vários)
+let SES = null, MIC = null; // MIC: microfone mantido aberto — é o que faz o iPhone transcrever da 2ª vez em diante (testado)
 function vDitar() {
   lerForm();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -546,7 +546,7 @@ function vDitar() {
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb on" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v42</small></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v43</small></div>`, 'form');
 }
 // iPhone às vezes repete pedaços da fala: tira trechos que já estão dentro de outro
 function juntaFala(seg) {
@@ -557,48 +557,50 @@ function juntaFala(seg) {
 }
 function pararVoz(enviar) {
   const ses = SES; if (!ses) return;
-  SES = null;
-  ses.enviar = false;
-  try { SRI && SRI.stop(); } catch (_) {}
-  if (enviar && ses.txt) aplicarVoz(ses.txt);
+  ses.enviar = !!enviar; ses.parar = true;
+  try { ses.rec && ses.rec.stop(); } catch (_) { fimVoz(ses); }
 }
 const ERRO_VOZ = { 'not-allowed': 'Microfone bloqueado. Libere em Ajustes.', 'service-not-allowed': 'O iPhone bloqueou o reconhecimento de voz. Ative o Ditado em Ajustes › Geral › Teclado.', 'audio-capture': 'Microfone ocupado. Pare música ou vídeo e tente de novo.', 'network': 'Sem internet para reconhecer a voz.', 'no-speech': 'Não ouvi nada. Toque no microfone e fale.' };
 function vozMsg(m) { const st = document.getElementById('vst'); if (st) st.textContent = m; }
 function vozBtn(on) { document.querySelector('.micb')?.classList.toggle('on', on); }
-function iniciarSRI() {
-  if (SRI) return SRI;
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
-  SRI = new SR(); SRI.lang = 'pt-BR'; SRI.interimResults = true; SRI.continuous = true; SRI.rodando = false;
-  const liga = () => { SRI.rodando = true; if (SES) { SES.ativo = true; vozBtn(true); vozMsg('Ouvindo… toque no microfone para salvar'); } };
-  SRI.onstart = liga; SRI.onaudiostart = liga;
-  SRI.onresult = e => {
-    const ses = SES; if (!ses) return;
-    const tmp = [];
-    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript.trim(); if (!t) continue; if (e.results[i].isFinal) ses.fins.push(t); else tmp.push(t); }
-    ses.txt = juntaFala([...ses.fins, ...tmp]);
+function abrirMic() {
+  if (MIC || !navigator.mediaDevices?.getUserMedia) return;
+  MIC = 1;
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(st => { MIC = st; }).catch(() => { MIC = null; });
+}
+function fimVoz(ses) {
+  if (SES !== ses) return;
+  SES = null; vozBtn(false);
+  if (ses.enviar && ses.txt) { vozMsg('Salvando…'); aplicarVoz(ses.txt); return; }
+  vozMsg(ERRO_VOZ[ses.erro] || (ses.erro ? `Não funcionou (${ses.erro}). Toque no microfone de novo.` : 'Toque no microfone para falar'));
+}
+function rodarVoz(ses) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const r = new SR(); r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false;
+  ses.rec = r; let fins = [];
+  r.onresult = e => {
+    if (SES !== ses) return;
+    const tmp = []; fins = [];
+    for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript.trim(); if (!t) continue; (e.results[i].isFinal ? fins : tmp).push(t); }
+    ses.txt = juntaFala([...ses.fins, ...fins, ...tmp]); ses.ult = [...fins, ...tmp];
     const out = document.getElementById('dt'); if (out && ses.txt) { out.textContent = ses.txt; out.classList.add('on'); }
   };
-  SRI.onerror = e => { if (SES && e.error !== 'aborted') SES.erro = e.error; };
-  SRI.onend = () => {
-    SRI.rodando = false;
-    const ses = SES;
-    if (ses && ses.pendente) { ses.pendente = false; try { SRI.start(); SRI.rodando = true; } catch (_) {} return; }
-    if (!ses) return;
-    if (ses.enviar && !ses.txt && !ses.erro && ses.tent < 2 && Date.now() - ses.t0 < 4000 && document.querySelector('.micb')) { ses.tent++; ses.t0 = Date.now(); try { SRI.start(); SRI.rodando = true; } catch (_) {} return; }
-    SES = null; vozBtn(false);
-    if (ses.enviar && ses.txt) { vozMsg('Salvando…'); aplicarVoz(ses.txt); return; }
-    vozMsg(ERRO_VOZ[ses.erro] || (ses.erro ? `Não funcionou (${ses.erro}). Toque no microfone de novo.` : 'Toque no microfone para falar'));
+  r.onerror = e => { if (e.error !== 'aborted' && e.error !== 'no-speech') ses.erro = e.error; };
+  r.onend = () => {
+    if (SES !== ses) return;
+    if (ses.ult) { ses.fins.push(...ses.ult); ses.ult = null; }
+    // terminou sozinho (pausa na fala) e a pessoa ainda não tocou pra parar: continua ouvindo
+    if (!ses.parar && !ses.erro && document.querySelector('.micb') && Date.now() - ses.t0 < 60000) { try { rodarVoz(ses); return; } catch (_) {} }
+    fimVoz(ses);
   };
-  return SRI;
+  r.start();
 }
 function ouvir() {
-  if (SES && SES.ativo) { pararVoz(true); return; }
-  const sr = iniciarSRI(); if (!sr) return;
-  SES = { txt: '', fins: [], enviar: true, ativo: true, tent: 0, t0: Date.now(), erro: '' };
-  vozBtn(true);
-  if (sr.rodando) { SES.pendente = true; try { sr.stop(); } catch (_) {} return; }
-  try { sr.start(); sr.rodando = true; }
-  catch (_) { SES.pendente = true; try { sr.stop(); } catch (_) {} }
+  if (SES) { pararVoz(true); return; }
+  abrirMic();
+  const ses = SES = { txt: '', fins: [], enviar: true, t0: Date.now(), erro: '' };
+  vozBtn(true); vozMsg('Ouvindo… toque no microfone para salvar');
+  try { rodarVoz(ses); } catch (_) { ses.erro = 'start'; fimVoz(ses); }
 }
 function aplicarVoz(txt) {
   const r = interpretar(txt);
