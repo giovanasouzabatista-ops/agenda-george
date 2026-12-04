@@ -546,7 +546,7 @@ function vDitar() {
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb on" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v44</small></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v45</small></div>`, 'form');
 }
 // iPhone às vezes repete pedaços da fala: tira trechos que já estão dentro de outro
 function juntaFala(seg) {
@@ -558,7 +558,10 @@ function juntaFala(seg) {
 function pararVoz(enviar) {
   const ses = SES; if (!ses) return;
   ses.enviar = !!enviar; ses.parar = true;
+  if (enviar) vozMsg('Salvando…');
   try { ses.rec && ses.rec.stop(); } catch (_) { fimVoz(ses); }
+  // o iPhone às vezes não avisa que parou: salva assim mesmo
+  setTimeout(() => { if (SES === ses) { if (ses.ult) { ses.fins.push(...ses.ult); ses.ult = null; } try { ses.rec && ses.rec.abort(); } catch (_) {} fimVoz(ses); } }, 1200);
 }
 const ERRO_VOZ = { 'not-allowed': 'Microfone bloqueado. Libere em Ajustes.', 'service-not-allowed': 'O iPhone bloqueou o reconhecimento de voz. Ative o Ditado em Ajustes › Geral › Teclado.', 'audio-capture': 'Microfone ocupado. Pare música ou vídeo e tente de novo.', 'network': 'Sem internet para reconhecer a voz.', 'no-speech': 'Não ouvi nada. Toque no microfone e fale.' };
 function vozMsg(m) { const st = document.getElementById('vst'); if (st) st.textContent = m; }
