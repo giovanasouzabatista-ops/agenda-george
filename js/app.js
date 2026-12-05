@@ -497,6 +497,7 @@ function interpretar(txt) {
   const EV = { reuniao: 'Reunião', consulta: 'Consulta', almoco: 'Almoço', jantar: 'Jantar', cafe: 'Café', aula: 'Aula', visita: 'Visita', audiencia: 'Audiência', dentista: 'Dentista', medico: 'Médico', exame: 'Exame', treino: 'Treino', culto: 'Culto', missa: 'Missa', viagem: 'Viagem', voo: 'Voo', entrevista: 'Entrevista', ligacao: 'Ligação', call: 'Call', evento: 'Evento', festa: 'Festa', aniversario: 'Aniversário', curso: 'Curso', palestra: 'Palestra', terapia: 'Terapia', academia: 'Academia', cirurgia: 'Cirurgia', vacina: 'Vacina', prova: 'Prova', assembleia: 'Assembleia', apresentacao: 'Apresentação', pagamento: 'Pagamento', cartorio: 'Cartório', receita: 'Receita' };
   const PARA = /^(e|que|pra|para|pro|em|as|o|a|os|sem|com|amanha|hoje|dia|semana|mes|todo|toda|sobre|porque|pois|mas|ja|tambem|depois|antes|la|aqui|ali|tudo|isso|esse|essa|pela|pelo|no|na|nos|nas|\d.*)$/;
   const LIG = /^(da|do|de|dos|das)$/;
+  const FALA = /^(ta|esta|estou|to|falando|falei|disse|dizendo|ne|entendeu|beleza|certo|tipo|assim|sabe|viu|hein|blz|obrigado|obrigada|tchau)$/;
   let ci = 0;
   const caixa = w.map(x => { while (ci < orig.length && sem(orig[ci].toLowerCase()) !== x) ci++; return ci < orig.length ? orig[ci++] : x; });
   const cap = x => /^(da|do|de|dos|das|e)$/i.test(x) ? x.toLowerCase() : x[0].toUpperCase() + x.slice(1);
@@ -507,10 +508,26 @@ function interpretar(txt) {
   if (kc >= 0) {
     let j = kc + 1;
     const art = /^(o|a|os|as)$/.test(w[j] || '') ? w[j++] : '';
+    const TIT = /^(doutor|doutora|dr|dra|sr|sra|seu|dona|professor|professora|padre|pastor|tio|tia)$/;
+    const MAI = i => /^[A-ZÀ-Ú]/.test(caixa[i] || '');
+    const temMai = w.some((x, i) => i > kc && MAI(i));
+    let viuNome = false;
     for (; j < w.length && quem.length < 4; j++) {
       const x = w[j];
-      if (LIG.test(x)) { if (quem.length && w[j + 1] && !PARA.test(w[j + 1]) && !LIG.test(w[j + 1])) { quem.push(caixa[j].toLowerCase()); continue; } break; }
+      if (FALA.test(x)) break;
+      if (LIG.test(x)) {
+        if (quem.length && w[j + 1] && !PARA.test(w[j + 1]) && !LIG.test(w[j + 1]) && !FALA.test(w[j + 1])) {
+          quem.push(caixa[j].toLowerCase());
+          // depois do nome, "do banco": pega só a palavra seguinte e para
+          if (viuNome && !MAI(j + 1)) { quem.push(caixa[j + 1]); break; }
+          continue;
+        }
+        break;
+      }
       if (PARA.test(x)) break;
+      // a fala vem com nomes em maiúscula: depois do nome, palavra minúscula é resto da frase ("tá falando")
+      if (temMai && viuNome && !MAI(j) && !TIT.test(x)) break;
+      if (MAI(j)) viuNome = true;
       quem.push(/^(dr|dra|sr|sra)$/.test(x) ? cap(caixa[j]).replace(/\.?$/, '.') : caixa[j]);
     }
     if (quem.length && art) quem.unshift(art);
@@ -546,7 +563,7 @@ function vDitar() {
   abrir(`<div class="nb"><button class="x" data-a="vform">Voltar</button><b>Marcar por voz</b><span></span></div>
     <div class="vozc"><button class="micb on" data-a="ouvir" aria-label="Falar">${ic('mic')}</button>
     <p id="vst">Ouvindo… toque no microfone para salvar</p>
-    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v45</small></div>`, 'form');
+    <p id="dt" class="vtx">Ex.: “Reunião com Carlos Mendes amanhã às 3 da tarde”</p><small style="color:var(--mut);opacity:.5">v46</small></div>`, 'form');
 }
 // iPhone às vezes repete pedaços da fala: tira trechos que já estão dentro de outro
 function juntaFala(seg) {
